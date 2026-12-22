@@ -183,11 +183,32 @@ test('the status from Midtrans decides the outcome, not the notification', funct
     'card capture accepted' => [['transaction_status' => 'capture', 'fraud_status' => 'accept'], PaymentAttemptStatus::Paid],
     'card capture challenged' => [['transaction_status' => 'capture', 'fraud_status' => 'challenge'], PaymentAttemptStatus::Pending],
     'pending' => [['transaction_status' => 'pending'], PaymentAttemptStatus::Pending],
-    'deny' => [['transaction_status' => 'deny'], PaymentAttemptStatus::Failed],
+    'deny, which the buyer can retry on the same page' => [['transaction_status' => 'deny'], PaymentAttemptStatus::Pending],
     'cancel' => [['transaction_status' => 'cancel'], PaymentAttemptStatus::Failed],
     'expire' => [['transaction_status' => 'expire'], PaymentAttemptStatus::Failed],
     'failure' => [['transaction_status' => 'failure'], PaymentAttemptStatus::Failed],
 ]);
+
+test('a payment that succeeds after a denied card is recorded', function () {
+    $payment = midtransPayment($this->order);
+    $payment->applyGatewayStatus(midtransStatus($payment, ['transaction_status' => 'deny']));
+
+    $payment->applyGatewayStatus(midtransStatus($payment));
+
+    expect($payment->fresh()->status)->toBe(PaymentAttemptStatus::Paid)
+        ->and($this->order->fresh())
+        ->payment_status->toBe(PaymentStatus::DpPaid)
+        ->amount_paid->toBe(50000);
+});
+
+test('a denied attempt fails once its Snap page has run out', function () {
+    $payment = midtransPayment($this->order);
+
+    $this->travel(25)->hours();
+    $payment->applyGatewayStatus(midtransStatus($payment, ['transaction_status' => 'deny']));
+
+    expect($payment->fresh()->status)->toBe(PaymentAttemptStatus::Failed);
+});
 
 test('a failed attempt stays failed when a late settlement arrives', function () {
     $payment = midtransPayment($this->order);

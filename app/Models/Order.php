@@ -340,6 +340,7 @@ class Order extends Model
     /**
      * Checks the move against the current row, locked, so a stale copy from another tab
      * or a bulk update cannot move an order that has changed since it was loaded. Ready and Shipped email the buyer.
+     * Once the PO is cancelled its orders can only be cancelled (and refunded), or completed if they had already shipped.
      *
      * @throws ValidationException when the move is not allowed
      */
@@ -351,6 +352,13 @@ class Order extends Model
             if (! $this->fulfillment_status->canMoveTo($status)) {
                 throw ValidationException::withMessages([
                     'fulfillment_status' => "An order that is {$this->fulfillment_status->value} cannot move to {$status->value}.",
+                ]);
+            }
+
+            if (in_array($status, [FulfillmentStatus::Processing, FulfillmentStatus::Ready, FulfillmentStatus::Shipped], true)
+                && $this->batch()->where('status', BatchStatus::Cancelled)->exists()) {
+                throw ValidationException::withMessages([
+                    'fulfillment_status' => __('This PO was cancelled, so its orders can only be cancelled.'),
                 ]);
             }
 

@@ -3,11 +3,14 @@
 namespace App\Policies;
 
 use App\Enums\BatchStatus;
+use App\Enums\PaymentStatus;
 use App\Models\Batch;
+use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use App\Services\Midtrans;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Builder;
 
 class PaymentMethodPolicy
 {
@@ -21,7 +24,7 @@ class PaymentMethodPolicy
 
     /**
      * Determine whether the user can delete the payment method. Opening a batch needs an account when
-     * Midtrans is off, so the last one stays while a batch is open.
+     * Midtrans is off, so the last one stays while a batch is open or its buyers still have something to pay.
      */
     public function delete(User $user, PaymentMethod $paymentMethod): Response
     {
@@ -31,10 +34,26 @@ class PaymentMethodPolicy
 
         $buyersNeedIt = ! app(Midtrans::class)->enabled()
             && PaymentMethod::where('store_id', $paymentMethod->store_id)->count() === 1
-            && Batch::where('store_id', $paymentMethod->store_id)->where('status', BatchStatus::Open)->where('closes_at', '>', now())->exists();
+            && ($this->hasOpenBatch($paymentMethod->store_id) || $this->hasOrdersToPay($paymentMethod->store_id));
 
         return $buyersNeedIt
-            ? Response::deny(__('A batch is open and its buyers pay by transfer, so keep at least one account. Add another account before you delete this one.'))
+            ? Response::deny(__('Buyers still pay you by transfer, so keep at least one account. Add another account before you delete this one.'))
             : Response::allow();
+    }
+
+    private function hasOpenBatch(int $storeId): bool
+    {
+        return Batch::where('store_id', $storeId)->where('status', BatchStatus::Open)->where('closes_at', '>', now())->exists();
+    }
+
+    private function hasOrdersToPay(int $storeId): bool
+    {
+        return Order::query()
+            ->active()
+            ->whereIn('payment_status', [PaymentStatus::Unpaid, PaymentStatus::DpPaid])
+            ->whereHas('batch', fn (Builder $batches) => $batches
+                ->where('store_id', $storeId)
+                ->whereIn('status', [BatchStatus::Open, BatchStatus::Closed, BatchStatus::Fulfilling]))
+            ->exists();
     }
 }

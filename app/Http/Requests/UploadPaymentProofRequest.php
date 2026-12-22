@@ -38,6 +38,8 @@ class UploadPaymentProofRequest extends FormRequest
             'proof.required' => __('Choose a photo, screenshot, or PDF of your transfer.'),
             'proof.mimes' => __('Upload a JPG, PNG, or WebP image, or a PDF.'),
             'proof.max' => __('The file is larger than 2 MB.'),
+            // PHP itself drops a file over its own limit, often 2 MB, before the size rule sees it.
+            'proof.uploaded' => __('The file did not arrive. Check that it is smaller than 2 MB, then try again.'),
         ];
     }
 }

@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\PaymentMethodType;
+use App\Enums\PaymentStatus;
 use App\Models\Batch;
+use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Store;
 use Illuminate\Http\UploadedFile;
@@ -144,7 +146,7 @@ test('the last account stays while a batch is open and Midtrans is off', functio
     Batch::factory()->open()->for($this->store)->create();
 
     $this->get(route('payment-methods.index'))
-        ->assertSee('A batch is open and its buyers pay by transfer, so keep at least one account. Add another account before you delete this one.')
+        ->assertSee('Buyers still pay you by transfer, so keep at least one account. Add another account before you delete this one.')
         ->assertDontSee('delete-payment-method-'.$account->id);
 
     $this->delete(route('payment-methods.destroy', $account))->assertForbidden();
@@ -153,6 +155,19 @@ test('the last account stays while a batch is open and Midtrans is off', functio
     PaymentMethod::factory()->for($this->store)->create(['provider' => 'DANA']);
 
     $this->get(route('payment-methods.index'))->assertSee(['Delete BCA?', 'Delete DANA?']);
+    $this->delete(route('payment-methods.destroy', $account))->assertRedirect(route('payment-methods.index'));
+    expect($account->fresh())->toBeNull();
+});
+
+test('the last account stays while buyers of a closed batch still have something to pay', function () {
+    $account = PaymentMethod::factory()->for($this->store)->create();
+    $batch = Batch::factory()->closed()->for($this->store)->create();
+    $order = Order::factory()->for($batch)->create();
+
+    $this->delete(route('payment-methods.destroy', $account))->assertForbidden();
+
+    $order->forceFill(['payment_status' => PaymentStatus::Paid])->save();
+
     $this->delete(route('payment-methods.destroy', $account))->assertRedirect(route('payment-methods.index'));
     expect($account->fresh())->toBeNull();
 });

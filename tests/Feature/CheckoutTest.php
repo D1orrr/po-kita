@@ -156,7 +156,7 @@ test('the buyer details are validated', function () {
     ]))->assertSessionHasErrors([
         'items.0.qty',
         'customer_name' => 'The name field is required.',
-        'customer_whatsapp' => 'Enter a WhatsApp number that starts with 08 or +62.',
+        'customer_whatsapp' => 'Enter a complete WhatsApp number, such as 081234567890.',
         'customer_email',
         'shipping_address' => 'The shipping address field is required.',
     ]);
@@ -308,4 +308,29 @@ test('checkout checks the batch again inside its transaction', function () {
     ]))->toThrow(ValidationException::class, 'This PO is no longer taking orders.');
 
     expect(Order::count())->toBe(0);
+});
+
+test('a WhatsApp number is saved in one format however it is typed', function (string $typed) {
+    $this->post(route('checkout.store', $this->batch), checkoutData(
+        [['product_id' => $this->product->id, 'variant_id' => '', 'qty' => '1']],
+        ['customer_whatsapp' => $typed],
+    ))->assertSessionHasNoErrors();
+
+    expect(Order::sole()->customer_whatsapp)->toBe('6281234567890');
+})->with(['081234567890', '81234567890', '+62 812-3456-7890', '+62 0812 3456 7890', '6281234567890']);
+
+test('a foreign number is refused, not saved as an Indonesian one', function (string $typed) {
+    $this->post(route('checkout.store', $this->batch), checkoutData(
+        [['product_id' => $this->product->id, 'variant_id' => '', 'qty' => '1']],
+        ['customer_whatsapp' => $typed],
+    ))->assertSessionHasErrors('customer_whatsapp');
+
+    expect(Order::count())->toBe(0);
+})->with(['Japan' => '+81 90-1234-5678', 'South Korea' => '+82 10-1234-5678', 'Vietnam' => '+84 912 345 678']);
+
+test('a contact field sent as a list is refused instead of crashing', function () {
+    $this->post(route('checkout.store', $this->batch), checkoutData(
+        [['product_id' => $this->product->id, 'variant_id' => '', 'qty' => '1']],
+        ['customer_whatsapp' => ['x']],
+    ))->assertSessionHasErrors('customer_whatsapp');
 });

@@ -346,3 +346,9 @@ test('payment forms are limited per order, with a message', function () {
         ->assertSessionHasNoErrors()
         ->assertSessionHas('status', 'proof-sent');
 });
+
+test('a file PHP dropped for its size gets an explanation', function () {
+    $dropped = new UploadedFile(__FILE__, 'transfer.jpg', 'image/jpeg', UPLOAD_ERR_INI_SIZE, true);
+
+    uploadProof($this->order, $dropped)->assertSessionHasErrors(['proof' => 'The file did not arrive. Check that it is smaller than 2 MB, then try again.']);
+});

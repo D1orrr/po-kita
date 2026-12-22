@@ -50,20 +50,9 @@
 
         <section class="space-y-3">
             <flux:heading size="lg" level="2">{{ __('Order link') }}</flux:heading>
-            <div x-data="{ copied: false }" class="space-y-2">
-                <flux:input x-ref="link" :value="route('batches.public', $batch)" :aria-label="__('Order link')" readonly onclick="this.select()" />
-                <div class="flex flex-wrap gap-2">
-                    <flux:button
-                        icon="clipboard-document"
-                        class="h-11!"
-                        x-on:click="copied = await copyText($refs.link); setTimeout(() => copied = false, 2000)"
-                    >
-                        <span x-show="! copied">{{ __('Copy link') }}</span>
-                        <span x-show="copied" x-cloak>{{ __('Copied') }}</span>
-                    </flux:button>
-                    <flux:button icon="arrow-top-right-on-square" class="h-11!" :href="route('batches.public', $batch)" target="_blank">{{ __('Open the page') }}</flux:button>
-                </div>
-            </div>
+            <x-share-link :url="route('batches.public', $batch)" :label="__('Order link')" :text="$status === BatchStatus::Open ? __('Pre-order :title is open until :date. Order here:', ['title' => $batch->title, 'date' => datetime_wib($batch->closes_at)]) : null">
+                <flux:button icon="arrow-top-right-on-square" class="h-11!" :href="route('batches.public', $batch)" target="_blank">{{ __('Open the page') }}</flux:button>
+            </x-share-link>
             <flux:text>
                 {{ $batch->status === BatchStatus::Draft
                     ? __('Buyers can open this link once you open the batch. Until then, only you can preview it.')
@@ -154,7 +143,19 @@
                                 @endif
                             </div>
 
-                            <div class="flex gap-2">
+                            <div class="flex flex-wrap gap-2">
+                                <div x-data="{ copied: false }">
+                                    <span x-ref="link" class="sr-only" aria-hidden="true">{{ route('batches.public', $batch) }}#product-{{ $product->id }}</span>
+                                    <flux:button
+                                        icon="link"
+                                        class="h-11!"
+                                        :aria-label="__('Copy the link to :name', ['name' => $product->name])"
+                                        x-on:click="copied = await copyText($refs.link); setTimeout(() => copied = false, 2000)"
+                                    >
+                                        <span x-show="! copied">{{ __('Copy link') }}</span>
+                                        <span x-show="copied" x-cloak>{{ __('Copied') }}</span>
+                                    </flux:button>
+                                </div>
                                 <flux:button icon="pencil-square" class="h-11!" :href="route('products.edit', $product)" wire:navigate>{{ __('Edit') }}</flux:button>
 
                                 @if ($canDelete)

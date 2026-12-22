@@ -220,9 +220,15 @@
                         @unless ($stopped)
                             <div class="flex justify-between gap-4">
                                 <dt><flux:text>{{ __('Still to pay') }}</flux:text></dt>
-                                <dd><flux:text class="tabular-nums">{{ rupiah($amountDue) }}</flux:text></dd>
+                                <dd><flux:text class="tabular-nums">{{ rupiah(max($amountDue, 0)) }}</flux:text></dd>
                             </div>
                         @endunless
+                        @if ($amountDue < 0 && $order->payment_status !== PaymentStatus::Refunded)
+                            <div class="flex justify-between gap-4">
+                                <dt><flux:text>{{ __('Paid too much, the seller sends it back') }}</flux:text></dt>
+                                <dd><flux:text class="tabular-nums">{{ rupiah(-$amountDue) }}</flux:text></dd>
+                            </div>
+                        @endif
                     </dl>
                 </section>
             </div>

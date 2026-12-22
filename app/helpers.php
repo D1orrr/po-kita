@@ -9,6 +9,16 @@ if (! function_exists('rupiah')) {
     }
 }
 
+if (! function_exists('label_in_sentence')) {
+    /**
+     * A label for the middle of a sentence: "Down payment" becomes "down payment", but the Indonesian "DP" stays "DP".
+     */
+    function label_in_sentence(string $label): string
+    {
+        return mb_strtoupper($label) === $label ? $label : mb_strtolower($label);
+    }
+}
+
 if (! function_exists('datetime_wib')) {
     /**
      * Converts first, so a UTC time (from Midtrans, for example) prints the WIB clock time.
@@ -21,12 +31,13 @@ if (! function_exists('datetime_wib')) {
 
 if (! function_exists('whatsapp_number')) {
     /**
-     * WhatsApp numbers are saved as 628…, the format wa.me links need.
+     * WhatsApp numbers are saved as 628…, the format wa.me links need. Buyers also type them as
+     * 0812…, 812…, +62 812…, and +62 0812…. After a plus comes a country code, so +81 90… (Japan) is not 0819….
      */
     function whatsapp_number(string $input): string
     {
         $digits = preg_replace('/\D/', '', $input);
 
-        return str_starts_with($digits, '0') ? '62'.substr($digits, 1) : $digits;
+        return preg_replace(str_contains($input, '+') ? '/^(?:62)?0/' : '/^(?:(?:62)?0|(?=8))/', '62', $digits);
     }
 }

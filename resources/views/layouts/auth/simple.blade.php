@@ -22,6 +22,8 @@
                 <div class="flex w-full max-w-sm flex-col gap-6 py-4">
                     {{ $slot }}
                 </div>
+
+                <x-language-switch class="mt-6 self-center" />
             </div>
         </div>
 

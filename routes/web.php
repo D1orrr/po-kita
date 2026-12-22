@@ -15,6 +15,7 @@ use App\Http\Controllers\BulkOrderStatusController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FinalPaymentRequestController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ManualPaymentController;
 use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\MidtransPaymentController;
@@ -30,10 +31,12 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PublicBatchController;
 use App\Http\Controllers\PublicStoreController;
 use App\Http\Controllers\StoreController;
+use App\Http\Middleware\RedirectOldLinks;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\RegisteredUserController;
 
 Route::view('/', 'welcome')->name('home');
+Route::post('locale', LocaleController::class)->name('locale.update');
 
 // Fortify's sign-up route, again with a limit on new accounts per IP address. This file loads after
 // Fortify's routes, so this definition replaces Fortify's own.
@@ -41,9 +44,11 @@ Route::post('register', [RegisteredUserController::class, 'store'])
     ->middleware(['guest:'.config('fortify.guard'), 'throttle:register'])
     ->name('register.store');
 
-Route::get('stores/{store:slug}', PublicStoreController::class)->name('stores.public');
-Route::get('po/{batch:slug}', PublicBatchController::class)->name('batches.public');
-Route::get('po/{batch:slug}/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
+Route::middleware(RedirectOldLinks::class)->group(function () {
+    Route::get('stores/{store:slug}', PublicStoreController::class)->name('stores.public');
+    Route::get('po/{batch:slug}', PublicBatchController::class)->name('batches.public');
+    Route::get('po/{batch:slug}/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
+});
 Route::post('po/{batch:slug}/checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout')->name('checkout.store');
 
 Route::middleware('signed')->group(function () {

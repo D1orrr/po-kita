@@ -21,6 +21,8 @@
                 <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center rounded-lg">
                     <img src="{{ asset('logo.svg') }}" alt="{{ config('app.name') }}" class="h-11 w-auto" />
                 </a>
+
+                <x-language-switch />
             </div>
             {{ $hero }}
             <div class="tape h-1.5" aria-hidden="true"></div>

@@ -65,6 +65,8 @@
 
             <flux:spacer />
 
+            <x-language-switch class="self-start" />
+
             <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
         </flux:sidebar>
 

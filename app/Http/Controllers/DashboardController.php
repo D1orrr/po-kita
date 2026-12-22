@@ -25,6 +25,9 @@ class DashboardController extends Controller
         $store = $request->user()->store;
         $orders = fn () => Order::query()->whereRelation('batch', 'store_id', $store->id);
 
+        // Orders of a cancelled PO are neither live nor payable, even before the seller cancels each one.
+        $liveOrders = fn () => $orders()->active()->whereRelation('batch', 'status', '!=', BatchStatus::Cancelled);
+
         // Revenue is money received, minus orders the seller has refunded.
         $received = fn () => Payment::query()
             ->where('status', PaymentAttemptStatus::Paid)
@@ -40,15 +43,15 @@ class DashboardController extends Controller
                 ->whereRelation('order.batch', 'store_id', $store->id)
                 ->count(),
             'newOrderCount' => $orders()->where('created_at', '>=', now()->subDay())->count(),
-            'newOrders' => $orders()->where('created_at', '>=', now()->subDay())->with('batch')->latest('id')->take(5)->get(),
+            'newOrders' => $orders()->where('created_at', '>=', now()->subDay())->with('batch')->latest()->latest('id')->take(5)->get(),
             'activeBatches' => $store->batches()
                 ->whereIn('status', [BatchStatus::Open, BatchStatus::Closed, BatchStatus::Fulfilling])
                 ->withCount(['activeOrders', 'unpaidOrders'])
                 ->orderBy('closes_at')
                 ->orderBy('id')
                 ->get(),
-            'orderCount' => $orders()->active()->count(),
-            'unpaidCount' => $orders()->active()->where('payment_status', PaymentStatus::Unpaid)->count(),
+            'orderCount' => $liveOrders()->count(),
+            'unpaidCount' => $liveOrders()->where('payment_status', PaymentStatus::Unpaid)->count(),
             'revenue' => (int) $received()->sum('amount'),
             'revenueDays' => $this->revenueDays($received()),
         ]);

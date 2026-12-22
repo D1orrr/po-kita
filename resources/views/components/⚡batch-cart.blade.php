@@ -165,7 +165,7 @@ new class extends Component {
             $inCart = $this->quantityOf($product);
         @endphp
 
-        <div wire:key="product-{{ $product->id }}" @class(['card flex flex-col overflow-hidden', 'border-brand! ring-1 ring-brand' => $inCart > 0])>
+        <div wire:key="product-{{ $product->id }}" id="product-{{ $product->id }}" @class(['card flex scroll-mt-6 flex-col overflow-hidden target:ring-2 target:ring-accent-content', 'border-brand! ring-1 ring-brand' => $inCart > 0])>
             <div class="flex flex-1 gap-4 p-3 sm:flex-col sm:gap-0 sm:p-0">
                 @if ($product->imageUrl())
                     <img src="{{ $product->imageUrl() }}" alt="" loading="lazy" @class(['size-24 shrink-0 rounded-xl object-cover sm:aspect-[4/3] sm:h-auto sm:w-full sm:rounded-none', 'opacity-50 grayscale' => $remaining === 0])>

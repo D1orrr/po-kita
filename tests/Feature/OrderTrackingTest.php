@@ -68,3 +68,12 @@ test('the order page shows how far the order is, except for a cancelled order', 
 
     $this->get(URL::signedRoute('orders.track', $order))->assertDontSee('Order progress');
 });
+
+test('an order paid twice shows the extra instead of a negative amount', function () {
+    $order = Order::factory()->create(['subtotal' => 200000, 'amount_paid' => 400000, 'payment_status' => PaymentStatus::Paid]);
+
+    $this->get(URL::signedRoute('orders.track', $order))
+        ->assertOk()
+        ->assertSeeInOrder(['Still to pay', 'Rp 0', 'Paid too much', 'Rp 200.000'])
+        ->assertDontSee('Rp -');
+});

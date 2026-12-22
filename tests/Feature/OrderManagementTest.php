@@ -331,3 +331,9 @@ test('the payment filter leaves out Expired, which no order can have yet', funct
         ->assertSee('value="refunded"', false)
         ->assertDontSee('value="expired"', false);
 });
+
+test('the search finds an order by the last digits of its WhatsApp number', function () {
+    Order::factory()->for($this->batch)->create(['code' => 'K7Q3MX', 'customer_whatsapp' => '6281234568765']);
+
+    $this->get(route('batches.orders.index', [$this->batch, 'search' => '8765']))->assertSee('K7Q3MX');
+});

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\BatchStatus;
 use App\Enums\DpType;
 use App\Enums\PaymentStatus;
+use App\Models\Concerns\KeepsOldLinks;
 use Carbon\CarbonImmutable;
 use Database\Factories\BatchFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -34,6 +35,8 @@ class Batch extends Model
 {
     /** @use HasFactory<BatchFactory> */
     use HasFactory;
+
+    use KeepsOldLinks;
 
     /**
      * The model's default values for attributes.

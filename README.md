@@ -50,7 +50,7 @@ The default `.env` connects to MySQL on `127.0.0.1:3306` as `root` with no passw
 | Seller with a verified store, bank, e-wallet, and QRIS accounts | `seller@pokita.test` |
 | Seller with an unverified store, the subject of the sample reports | `newseller@pokita.test` |
 
-The demo seller (Jastip Nara) has a batch in every status: an open batch with variants and quotas, one that closes 10 minutes after seeding, a busy closed batch, and a fulfilling batch whose orders cover every order and payment status. Orders and payments are spread over the last weeks, counted from the day you seed. The product pictures are drawings in `database/seeders/images`; to use real photos, replace a file and keep its name. Buyers need no account: open a batch's public link from the seller's Batches page.
+The demo seller (Titip Rara) has a batch in every status: an open batch with variants and quotas, one that closes 10 minutes after seeding, and a fulfilling batch whose orders cover every order and payment status. Orders and payments are spread over the last weeks, counted from the day you seed. The product pictures are in `database/seeders/images`; to change one, replace the file and keep its name. Account and phone numbers have a wrong length on purpose, so they belong to nobody. Buyers need no account: open a batch's public link from the seller's Batches page.
 
 `composer run dev` also runs the scheduler and the queue. Every hour the scheduler closes batches that are past their closing time or sold out to paid orders and checks pending Midtrans payments. At 09:00 WIB it emails payment reminders. Emails are queued and, in development, written to `storage/logs/laravel.log`.
 

@@ -62,7 +62,7 @@ test('the seeder copies the demo images into storage', function () {
 
     $proof = Payment::whereNotNull('proof_path')->firstOrFail();
 
-    Storage::disk('public')->assertExists('logos/jastip-nara.png');
+    Storage::disk('public')->assertExists('logos/titip-rara.png');
     Storage::disk('private')->assertExists($proof->proof_path);
 });
 
@@ -111,5 +111,5 @@ test('the demo data is spread over time and leaves the clock alone', function ()
         ->and(Payment::whereNotNull('paid_at')->get()->map(fn (Payment $payment) => $payment->paid_at->toDateString())->unique()->count())->toBeGreaterThan(15)
         ->and(Order::where('created_at', '>', now())->count())->toBe(0)
         ->and(Payment::where('paid_at', '>', now())->count())->toBe(0)
-        ->and(Batch::where('slug', 'po-snack-jepang')->sole()->title)->toBe('PO Snack Jepang November');
+        ->and(Batch::where('status', BatchStatus::Open)->where('closes_at', '>', now())->count())->toBeGreaterThan(4);
 });

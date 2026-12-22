@@ -32,8 +32,8 @@ test('the recap totals match the seeded orders', function () {
     Storage::fake('private');
     $this->seed();
 
-    $totebags = Batch::where('slug', 'po-totebag-kanvas')->firstOrFail();
-    $snacks = Batch::where('slug', 'po-snack-jepang')->firstOrFail();
+    $totebags = Batch::where('slug', 'po-totebag-kanvas-batch-3')->firstOrFail();
+    $snacks = Batch::where('slug', 'po-snack-jepang-batch-7')->firstOrFail();
 
     // Fajar, Gita, and Nanda have not paid, and Maya's order was cancelled and refunded.
     expect(recapQuantities($totebags))->toBe([
@@ -42,11 +42,13 @@ test('the recap totals match the seeded orders', function () {
         'Totebag Kanvas Sablon' => 4,
     ]);
 
-    // Ayu's proof is still waiting, so her order is not counted.
+    // Ayu's proof is still waiting and Intan has not paid, so their orders are not counted.
     expect(recapQuantities($snacks))->toBe([
-        'Kit Kat Jepang (Matcha)' => 3,
+        'Tokyo Banana (isi 8)' => 3,
+        'Kit Kat Jepang (Matcha)' => 5,
         'Kit Kat Jepang (Sake)' => 2,
-        'Royce Nama Chocolate' => 1,
+        'Kit Kat Jepang (Stroberi)' => 1,
+        'Cokelat Praline Jepang (isi 25)' => 2,
     ]);
 
     $this->actingAs(User::where('email', 'seller@pokita.test')->firstOrFail())

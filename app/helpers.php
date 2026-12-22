@@ -9,6 +9,16 @@ if (! function_exists('rupiah')) {
     }
 }
 
+if (! function_exists('label_in_sentence')) {
+    /**
+     * A label for the middle of a sentence: "Down payment" becomes "down payment", but the Indonesian "DP" stays "DP".
+     */
+    function label_in_sentence(string $label): string
+    {
+        return mb_strtoupper($label) === $label ? $label : mb_strtolower($label);
+    }
+}
+
 if (! function_exists('datetime_wib')) {
     /**
      * Converts first, so a UTC time (from Midtrans, for example) prints the WIB clock time.

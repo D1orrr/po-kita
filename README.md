@@ -54,6 +54,10 @@ The demo seller (Titip Rara) has a batch in every status: an open batch with var
 
 `composer run dev` also runs the scheduler and the queue. Every hour the scheduler closes batches that are past their closing time or sold out to paid orders and checks pending Midtrans payments. At 09:00 WIB it emails payment reminders. Emails are queued and, in development, written to `storage/logs/laravel.log`.
 
+## Notes for working on the project
+
+[docs/brain](docs/brain/README.md) explains how the project fits together, why things were decided, and what could come next. Start there.
+
 ## Commands
 
 | Command | What it does |

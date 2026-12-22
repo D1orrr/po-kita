@@ -8,12 +8,10 @@ Newest first. Each entry: what was decided, and why.
 |---|---|---|
 | Convex, Supabase, Firebase or MySQL | **Keep MySQL** | It is on the list. Orders need row locks and transactions so that stock is never oversold. Convex or Firebase would mean rewriting the backend. Stock already refreshes on the page every 30 seconds |
 | Localization | **Added** | Buyers and sellers are Indonesian, but the app was English only |
-| Real seeder | **Improved** | The seeder had little data and "Placeholder photo" pictures |
+| Real seeder | **Improved** | The seeder had little data and "Placeholder photo" pictures. Now it has dated orders, product photos, and a receipt per transfer |
 | Authentication | **Already complete** | Sign-up, email verification, password reset, two-factor, passkeys, roles and rate limits exist. Google login could be added later, but needs a Google account and keys |
 | Bootstrap, Bulma or Material UI | **Not added** | Flux UI already is the component library. A second one would fight with Tailwind over the same styles and make pages heavier |
 | Deep linking | **Extended** | Shareable, signed links existed. Changing a link broke the shared ones; now the old link still works, and products have their own link |
-
-"Added", "Improved" and "Extended" are on their own branches until they are merged: see the pull requests.
 
 ## 2026-12: design direction
 

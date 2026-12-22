@@ -42,6 +42,6 @@
 - Emails and seller alerts wait for the queue worker. `composer run dev` starts it; `php artisan serve` alone does not.
 - Loading a relation lazily throws an error outside production: add it to `with()` or `load()`.
 - After changing CSS or JS, run `npm run build`, or keep `npm run dev` running.
-- XAMPP brings MariaDB 10.4 and often an older PHP. PHP must be 8.4 or newer.
+- XAMPP brings MariaDB 10.4 and often an older PHP. PHP must be 8.3 or newer.
 - Everything a user reads goes through `__()` or `trans_choice()`.
 - Without Midtrans keys in `.env`, buyers only see bank transfer. That is intended.

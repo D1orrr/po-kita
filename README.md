@@ -56,7 +56,7 @@ The demo seller has a batch in every status: an open batch with variants and quo
 
 ## Notes for working on the project
 
-[docs/brain](docs/brain/README.md) explains how the project fits together, why things were decided, and what could come next. Start there, or point your AI assistant to it.
+[docs/brain](docs/brain/README.md) explains how the project fits together, why things were decided, and what could come next. Start there.
 
 ## Commands
 

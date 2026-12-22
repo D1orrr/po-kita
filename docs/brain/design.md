@@ -2,8 +2,6 @@
 
 **Idea:** a well-kept jastip counter. The logo's orange and navy, warm paper, and the *nota* every Indonesian shopper knows.
 
-This describes the redesign branch. Before it is merged, `main` still has the grey starter look.
-
 | Part | Rule |
 |---|---|
 | Colours | In `resources/css/app.css`. The `zinc` scale is overridden: 50–200 is warm paper, 500–950 is the logo's navy. Flux follows by itself, so never write hex colours in a view |
@@ -22,6 +20,6 @@ Check each page at 390 px and 1280 px wide, in light and dark.
 
 ## Pictures that would help
 
-- Real product photos: square, at least 800 × 800 px. The demo ones are drawings.
+- A real photo for the T-shirts: square, at least 800 × 800 px. The demo ones are drawings; the other products have photos.
 - One photo of a real seller packing orders, landscape, at least 1600 px wide, for the home page.
 - The logo without its navy box, as SVG, and a 1200 × 630 px picture for link previews.

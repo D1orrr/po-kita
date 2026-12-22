@@ -1,6 +1,6 @@
-# PO-Kita second brain
+# PO-Kita project notes
 
-Short notes that let a person, or an AI assistant, start working without reading the whole project first.
+Short notes that let a new teammate start working without reading the whole project first.
 Read this page, then open **only** the note your task needs.
 
 | Your task | Read |

@@ -16,6 +16,10 @@
         <meta property="og:image" content="{{ $image ?? asset('apple-touch-icon.png') }}" />
     </head>
     <body class="min-h-screen bg-zinc-50 antialiased dark:bg-zinc-900">
+        <div class="mx-auto flex w-full max-w-xl justify-end px-4 pt-4">
+            <x-language-switch />
+        </div>
+
         <main class="mx-auto w-full max-w-xl px-4 py-6 sm:py-10">
             {{ $slot }}
         </main>

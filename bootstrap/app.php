@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureStoreIsSetUp;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsNotSuspended;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,9 +19,14 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // SetLocale runs first, so the messages of the other middleware are translated too. Its cookie holds only
+        // a language code that is checked against a list, so it needs no encryption.
         $middleware->web(append: [
             EnsureUserIsNotSuspended::class,
+        ], prepend: [
+            SetLocale::class,
         ]);
+        $middleware->encryptCookies(except: [SetLocale::COOKIE]);
 
         // Check signatures before loading route models, so an edited link cannot reveal which order codes exist.
         $middleware->prependToPriorityList(before: SubstituteBindings::class, prepend: ValidateSignature::class);

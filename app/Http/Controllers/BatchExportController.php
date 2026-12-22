@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\BatchStatus;
+use App\Enums\FulfillmentStatus;
 use App\Models\Batch;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -33,7 +35,8 @@ class BatchExportController extends Controller
                 : $this->excel($fileName, ...$this->recapRows($recap));
         }
 
-        $orders = $batch->orders()->filter(array_filter($request->only(['payment', 'fulfillment', 'search']), is_string(...)))->with('items')->oldest('id')->get();
+        $orders = $batch->orders()->filter(array_filter($request->only(['payment', 'fulfillment', 'search']), is_string(...)))->with('items')->oldest('id')->get()
+            ->each(fn (Order $order) => $order->setRelation('batch', $batch));
 
         if ($format === 'pdf') {
             $this->raiseMemoryLimit();
@@ -97,6 +100,16 @@ class BatchExportController extends Controller
     }
 
     /**
+     * What the buyer still has to pay: nothing once the order or its PO is cancelled, so the column adds up.
+     */
+    private function amountOwed(Order $order): int
+    {
+        return $order->fulfillment_status === FulfillmentStatus::Cancelled || $order->batch->status === BatchStatus::Cancelled
+            ? 0
+            : max($order->amountDue(), 0);
+    }
+
+    /**
      * Amounts stay plain numbers so they add up in Excel.
      *
      * @param  iterable<int, Order>  $orders
@@ -117,7 +130,7 @@ class BatchExportController extends Controller
                 $order->items->map(fn (OrderItem $item) => "{$item->item_name} x{$item->qty}")->join('; '),
                 $order->subtotal,
                 $order->amount_paid,
-                max($order->amountDue(), 0),
+                $this->amountOwed($order),
                 $order->payment_status->label(),
                 $order->fulfillment_status->label(),
                 $order->tracking_number,

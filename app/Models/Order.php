@@ -13,6 +13,7 @@ use App\Notifications\OrderShipped;
 use App\Notifications\PaymentConfirmed;
 use Carbon\CarbonImmutable;
 use Database\Factories\OrderFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,6 +40,7 @@ use Illuminate\Validation\ValidationException;
  * @property PaymentStatus $payment_status
  * @property FulfillmentStatus $fulfillment_status
  * @property string|null $tracking_number
+ * @property string|null $locale
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -50,7 +52,7 @@ use Illuminate\Validation\ValidationException;
     'shipping_address',
     'tracking_number',
 ])]
-class Order extends Model
+class Order extends Model implements HasLocalePreference
 {
     /** @use HasFactory<OrderFactory> */
     use HasFactory, RoutesNotifications;
@@ -105,6 +107,21 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Order $order): void {
+            $order->locale ??= app()->getLocale();
+        });
+    }
+
+    /**
+     * Buyer emails use the language the buyer ordered in.
+     */
+    public function preferredLocale(): ?string
+    {
+        return $this->locale;
     }
 
     /**
@@ -212,18 +229,18 @@ class Order extends Model
             $this->refreshLocked();
 
             if ($this->sellerIsSuspended()) {
-                throw ValidationException::withMessages(['payment' => 'This store is not taking payments right now.']);
+                throw ValidationException::withMessages(['payment' => __('This store is not taking payments right now.')]);
             }
 
             $type = $this->duePayment();
             $attempts = $this->payments()->get();
 
             if ($type === null) {
-                throw ValidationException::withMessages(['payment' => 'This order has nothing to pay right now.']);
+                throw ValidationException::withMessages(['payment' => __('This order has nothing to pay right now.')]);
             }
 
             if ($attempts->contains(fn (Payment $attempt) => $attempt->method === PaymentChannel::Manual && $attempt->status === PaymentAttemptStatus::Pending)) {
-                throw ValidationException::withMessages(['payment' => 'The seller is still checking your transfer proof.']);
+                throw ValidationException::withMessages(['payment' => __('The seller is still checking your transfer proof.')]);
             }
 
             $amount = $this->amountFor($type);
@@ -302,7 +319,7 @@ class Order extends Model
 
             if ($this->payment_status !== PaymentStatus::DpPaid) {
                 throw ValidationException::withMessages([
-                    'order' => 'Only an order with a paid down payment can be asked for the rest.',
+                    'order' => __('Only an order with a paid down payment can be asked for the rest.'),
                 ]);
             }
 
@@ -325,11 +342,11 @@ class Order extends Model
             $this->refreshLocked();
 
             if ($this->fulfillment_status !== FulfillmentStatus::Cancelled) {
-                throw ValidationException::withMessages(['order' => 'Cancel the order before you mark it refunded.']);
+                throw ValidationException::withMessages(['order' => __('Cancel the order before you mark it refunded.')]);
             }
 
             if ($this->amount_paid === 0 || $this->payment_status === PaymentStatus::Refunded) {
-                throw ValidationException::withMessages(['order' => 'This order has no payment to refund.']);
+                throw ValidationException::withMessages(['order' => __('This order has no payment to refund.')]);
             }
 
             $this->payment_status = PaymentStatus::Refunded;
@@ -340,6 +357,7 @@ class Order extends Model
     /**
      * Checks the move against the current row, locked, so a stale copy from another tab
      * or a bulk update cannot move an order that has changed since it was loaded. Ready and Shipped email the buyer.
+     * Once the PO is cancelled its orders can only be cancelled (and refunded), or completed if they had already shipped.
      *
      * @throws ValidationException when the move is not allowed
      */
@@ -350,13 +368,20 @@ class Order extends Model
 
             if (! $this->fulfillment_status->canMoveTo($status)) {
                 throw ValidationException::withMessages([
-                    'fulfillment_status' => "An order that is {$this->fulfillment_status->value} cannot move to {$status->value}.",
+                    'fulfillment_status' => __('An order that is :from cannot move to :to.', ['from' => strtolower($this->fulfillment_status->label()), 'to' => strtolower($status->label())]),
+                ]);
+            }
+
+            if (in_array($status, [FulfillmentStatus::Processing, FulfillmentStatus::Ready, FulfillmentStatus::Shipped], true)
+                && $this->batch()->where('status', BatchStatus::Cancelled)->exists()) {
+                throw ValidationException::withMessages([
+                    'fulfillment_status' => __('This PO was cancelled, so its orders can only be cancelled.'),
                 ]);
             }
 
             if ($status === FulfillmentStatus::Shipped && $this->payment_status !== PaymentStatus::Paid) {
                 throw ValidationException::withMessages([
-                    'fulfillment_status' => 'An order must be fully paid before it ships.',
+                    'fulfillment_status' => __('An order must be fully paid before it ships.'),
                 ]);
             }
 

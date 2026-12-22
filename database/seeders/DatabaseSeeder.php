@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\BatchStatus;
 use App\Enums\DpType;
 use App\Enums\FulfillmentStatus;
+use App\Enums\LoginType;
 use App\Enums\PaymentAttemptStatus;
 use App\Enums\PaymentChannel;
 use App\Enums\PaymentMethodType;
@@ -18,8 +19,13 @@ use App\Models\ProductVariant;
 use App\Models\Report;
 use App\Models\Store;
 use App\Models\User;
+use App\Notifications\NewOrder;
+use App\Notifications\ProofUploaded;
+use Carbon\CarbonImmutable;
+use GdImage;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -30,15 +36,38 @@ class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    private const ADDRESSES = [
-        'Jl. Dago No. 112, Coblong, Bandung 40135',
-        'Jl. Kaliurang Km 5 No. 23, Sleman, Yogyakarta 55281',
-        'Jl. Margonda Raya No. 45, Beji, Depok 16424',
-        'Jl. Raya Darmo No. 8, Wonokromo, Surabaya 60241',
-        'Jl. Gatot Subroto No. 17, Denpasar, Bali 80236',
+    private const CUSTOMERS = [
+        'Ayu Lestari' => 'Jl. Dago No. 112, Kel. Lebak Siliwangi, Kec. Coblong, Kota Bandung 40132',
+        'Budi Santoso' => 'Perum Griya Asri Blok C2 No. 7, Kec. Beji, Kota Depok 16424',
+        'Citra Dewi' => 'Jl. Kaliurang Km 5 Gg. Megatruh No. 23, Kec. Depok, Sleman 55281',
+        'Dimas Pratama' => 'Kost Putra Bu Yati kamar 12, Jl. Margonda Raya No. 45, Depok 16424',
+        'Eka Putri' => 'Jl. Raya Darmo Permai II No. 18, Kec. Dukuh Pakis, Surabaya 60226',
+        'Fajar Nugroho' => 'Jl. Tlogosari Raya No. 64, Kec. Pedurungan, Kota Semarang 50196',
+        'Gita Maharani' => 'Jl. Gatot Subroto Barat No. 17, Denpasar Utara, Denpasar 80118',
+        'Hendra Wijaya' => 'Ruko Golden Boulevard Blok F No. 9, Serpong, Tangerang Selatan 15322',
+        'Intan Permata' => 'Jl. Veteran Dalam No. 31, Kec. Lowokwaru, Kota Malang 65145',
+        'Joko Susilo' => 'Jl. Slamet Riyadi No. 208, Kec. Laweyan, Kota Surakarta 57141',
+        'Kirana Ayu Wardhani' => 'Apartemen Kalibata City Tower Damar lt. 9, Pancoran, Jakarta Selatan 12750',
+        'Lukman Hakim' => 'Jl. Setia Budi No. 88, Kec. Medan Selayang, Kota Medan 20132',
+        'Maya Sari' => 'Jl. Perintis Kemerdekaan Km 10 No. 5, Tamalanrea, Makassar 90245',
+        'Nanda Putra' => 'Jl. Cikutra Barat No. 40, Kec. Cibeunying Kaler, Kota Bandung 40124',
+        'Nur Aisyah' => 'Jl. Pemuda No. 71, Rawamangun, Pulo Gadung, Jakarta Timur 13220',
+        'Oki Setiawan' => 'Perumahan Taman Yasmin Sektor 3 No. 15, Bogor Barat, Kota Bogor 16112',
+        'Putri Anggraini' => 'Jl. Jenderal Sudirman No. 120, Kec. Ilir Timur I, Palembang 30126',
+        'Rizky Ramadhan' => 'Jl. Raya Jatiwaringin No. 27, Pondok Gede, Kota Bekasi 17411',
     ];
 
+    // One digit too long for BCA, so nobody can send real money to it. The GoPay and Mandiri numbers have a wrong length too.
+    private const BCA_ACCOUNT = '87204519360';
+
+    private const PHONE_PREFIXES = ['62812', '62813', '62821', '62857', '62878', '62896'];
+
     private User $seller;
+
+    private CarbonImmutable $now;
+
+    /** @var array<string, string> */
+    private array $phones = [];
 
     /**
      * Seed the application's database.
@@ -56,98 +85,94 @@ class DatabaseSeeder extends Seeder
         // The demo orders go through the order methods, which email buyers; seeding sends nothing.
         Notification::fake();
 
+        $this->now = CarbonImmutable::now();
+        $clock = Carbon::getTestNow();
+
+        try {
+            $this->seedAccounts();
+            $store = $this->seedStore();
+            $this->seedCompletedBatch($store);
+            $fulfilling = $this->seedFulfillingBatch($store);
+            $this->seedCancelledBatch($store);
+            $this->seedClosedBatch($store);
+            $this->seedOpenBatch($store);
+            $this->seedClosingSoonBatch($store);
+            $this->seedDraftBatch($store);
+            $this->seedReports($store, $fulfilling);
+            $this->seedOtherSellers();
+            $this->seedLogins();
+            $this->seedSellerAlerts();
+        } finally {
+            Carbon::setTestNow($clock);
+        }
+    }
+
+    /**
+     * Moves the clock, so rows get the dates they would have had in a store that has been running for months.
+     * It never passes the moment of seeding.
+     */
+    private function at(string $when): void
+    {
+        Carbon::setTestNow($this->now->modify($when)->min($this->now));
+    }
+
+    private function seedAccounts(): void
+    {
+        $this->at('-6 months 09:12');
+
         User::factory()->admin()->create([
-            'name' => 'PO-Kita Admin',
+            'name' => 'Bagas Prakoso',
             'email' => 'admin@pokita.test',
             'password' => config('app.demo_password'),
         ]);
 
+        $this->at('-5 months 20:31');
+
         $this->seller = User::factory()->create([
-            'name' => 'Demo Seller',
+            'name' => 'Rara Anindita',
             'email' => 'seller@pokita.test',
             'password' => config('app.demo_password'),
         ]);
-
-        $store = $this->seedStore();
-        $this->seedOpenBatch($store);
-        $this->seedClosingSoonBatch($store);
-        $fulfilling = $this->seedFulfillingBatch($store);
-        $this->seedReports($store, $fulfilling);
-        $this->seedOtherBatches($store);
     }
 
     private function seedStore(): Store
     {
-        $store = Store::factory()->verified()->for($this->seller)->create([
-            'name' => 'Jastip Demo',
-            'slug' => 'jastip-demo',
-            'logo_path' => $this->copyImage('jastip-demo-logo.png', 'logos/jastip-demo.png'),
+        $store = Store::factory()->for($this->seller)->create([
+            'name' => 'Titip Rara',
+            'slug' => 'titip-rara',
+            'logo_path' => $this->copyImage('titip-rara-logo.png', 'logos/titip-rara.png'),
         ]);
 
         $store->paymentMethods()->createMany([
-            ['type' => PaymentMethodType::Bank, 'provider' => 'BCA', 'account_name' => 'Demo Seller', 'account_number' => '1234567890'],
-            ['type' => PaymentMethodType::Ewallet, 'provider' => 'GoPay', 'account_name' => 'Demo Seller', 'account_number' => '081234567890'],
-            ['type' => PaymentMethodType::Qris, 'provider' => 'QRIS', 'account_name' => 'Jastip Demo', 'qris_image_path' => $this->copyImage('qris-placeholder.png', 'qris/jastip-demo.png')],
+            ['type' => PaymentMethodType::Bank, 'provider' => 'BCA', 'account_name' => 'Rara Anindita', 'account_number' => self::BCA_ACCOUNT],
+            ['type' => PaymentMethodType::Ewallet, 'provider' => 'GoPay', 'account_name' => 'Rara Anindita', 'account_number' => '08120041738592'],
+            ['type' => PaymentMethodType::Qris, 'provider' => 'QRIS', 'account_name' => 'Titip Rara', 'qris_image_path' => $this->copyImage('titip-rara-qris.png', 'qris/titip-rara.png')],
         ]);
+
+        $this->at('-5 months +3 days 10:05');
+        $store->forceFill(['verified_at' => now()])->save();
 
         return $store;
     }
 
-    private function seedOpenBatch(Store $store): void
+    private function seedCompletedBatch(Store $store): void
     {
-        $batch = Batch::factory()->for($store)->open()->create([
-            'title' => 'PO Snack Jepang November',
-            'slug' => 'po-snack-jepang-november',
-            'opens_at' => now()->subDays(2),
-            'closes_at' => now()->addDays(14),
-            'dp_type' => DpType::Percent,
-            'dp_value' => 50,
-        ]);
+        $batch = $this->batch($store, 'PO Tokyo Banana Batch 6', '-50 days 18:00', '-40 days 21:00', BatchStatus::Completed);
+        $banana = $this->product($batch, 'Tokyo Banana (isi 8)', 185000, 15, 'tokyo-banana.jpg');
 
-        $banana = $this->product($batch, 'Tokyo Banana (isi 8)', 185000, 20, 'tokyo-banana.jpg');
-        $kitkat = $this->product($batch, 'Kit Kat Jepang', 95000, 30, 'kitkat-jepang.jpg');
-        $royce = $this->product($batch, 'Royce Nama Chocolate', 250000, null, 'royce-nama-chocolate.jpg');
-
-        $matcha = $kitkat->variants()->create(['name' => 'Matcha']);
-        $kitkat->variants()->create(['name' => 'Stroberi']);
-        $sake = $kitkat->variants()->create(['name' => 'Sake', 'extra_price' => 10000]);
-
-        $ayu = $this->placeOrder($batch, 'Ayu Lestari', [['product' => $banana, 'qty' => 2]]);
-        $this->attempt($ayu, PaymentType::Dp, PaymentChannel::Manual, PaymentAttemptStatus::Pending, withProof: true);
-
-        $budi = $this->placeOrder($batch, 'Budi Santoso', [
-            ['product' => $kitkat, 'variant' => $matcha, 'qty' => 3],
-            ['product' => $royce, 'qty' => 1],
-        ]);
-        $this->pay($budi, PaymentType::Dp, PaymentChannel::Midtrans);
-
-        $citra = $this->placeOrder($batch, 'Citra Dewi', [['product' => $kitkat, 'variant' => $sake, 'qty' => 2]]);
-        $this->pay($citra, PaymentType::Dp, PaymentChannel::Manual);
-    }
-
-    /**
-     * Closes ten minutes after seeding, to show automatic closing.
-     */
-    private function seedClosingSoonBatch(Store $store): void
-    {
-        $batch = Batch::factory()->for($store)->open()->create([
-            'title' => 'PO Kaos Angkatan 2026',
-            'slug' => 'po-kaos-angkatan-2026',
-            'opens_at' => now()->subDays(3),
-            'closes_at' => now()->addMinutes(10),
-        ]);
-
-        $shirt = $this->product($batch, 'Kaos Angkatan', 85000, 50, 'kaos-angkatan.jpg');
-        $sizes = [];
-        foreach (['S' => 0, 'M' => 0, 'L' => 0, 'XL' => 5000, 'XXL' => 10000] as $size => $extra) {
-            $sizes[$size] = $shirt->variants()->create(['name' => $size, 'extra_price' => $extra]);
+        foreach ([
+            ['Putri Anggraini', 1, '-48 days 19:20', 'JP7714820365'],
+            ['Rizky Ramadhan', 2, '-47 days 12:41', 'JP7714820378'],
+            ['Citra Dewi', 1, '-45 days 20:08', 'JP7714820381'],
+            ['Hendra Wijaya', 3, '-41 days 08:55', 'JP7714820394'],
+        ] as [$name, $qty, $when, $tracking]) {
+            $order = $this->placeOrder($batch, $name, $when, [[$banana, $qty]]);
+            $this->pay($order, PaymentType::Full, PaymentChannel::Manual, $when.' +35 minutes');
+            $this->advance($order, '-38 days 10:00', FulfillmentStatus::Processing);
+            $this->advance($order, '-33 days 16:30', FulfillmentStatus::Ready);
+            $this->ship($order, '-32 days 14:15', $tracking);
+            $this->advance($order, '-28 days 11:00', FulfillmentStatus::Completed);
         }
-
-        $dimas = $this->placeOrder($batch, 'Dimas Pratama', [['product' => $shirt, 'variant' => $sizes['M'], 'qty' => 2]]);
-        $this->pay($dimas, PaymentType::Full, PaymentChannel::Midtrans);
-
-        $eka = $this->placeOrder($batch, 'Eka Putri', [['product' => $shirt, 'variant' => $sizes['XL'], 'qty' => 1]]);
-        $this->attempt($eka, PaymentType::Full, PaymentChannel::Manual, PaymentAttemptStatus::Pending, withProof: true);
     }
 
     /**
@@ -155,64 +180,144 @@ class DatabaseSeeder extends Seeder
      */
     private function seedFulfillingBatch(Store $store): Batch
     {
-        $batch = Batch::factory()->for($store)->create([
-            'title' => 'PO Totebag Kanvas Oktober',
-            'slug' => 'po-totebag-kanvas-oktober',
-            'status' => BatchStatus::Fulfilling,
-            'opens_at' => now()->subDays(20),
-            'closes_at' => now()->subDays(5),
-            'dp_type' => DpType::Fixed,
-            'dp_value' => 25000,
-        ]);
+        $batch = $this->batch($store, 'PO Totebag Kanvas Batch 3', '-20 days 17:00', '-5 days 21:00', BatchStatus::Fulfilling, DpType::Fixed, 25000);
 
         $plain = $this->product($batch, 'Totebag Kanvas Polos', 65000, 40, 'totebag-polos.jpg');
         $black = $plain->variants()->create(['name' => 'Hitam']);
         $cream = $plain->variants()->create(['name' => 'Krem']);
         $printed = $this->product($batch, 'Totebag Kanvas Sablon', 80000, 30, 'totebag-sablon.jpg');
 
-        $order = $this->placeOrder($batch, 'Fajar Nugroho', [['product' => $plain, 'variant' => $black, 'qty' => 1]]);
-        $this->attempt($order, PaymentType::Dp, PaymentChannel::Manual, PaymentAttemptStatus::Pending, withProof: true);
+        $lukman = $this->placeOrder($batch, 'Lukman Hakim', '-19 days 19:26', [[$printed, 2]]);
+        $this->pay($lukman, PaymentType::Dp, PaymentChannel::Manual, '-19 days 19:58');
 
-        $order = $this->placeOrder($batch, 'Gita Maharani', [['product' => $printed, 'qty' => 2]]);
-        $this->attempt($order, PaymentType::Dp, PaymentChannel::Manual, PaymentAttemptStatus::Rejected, withProof: true);
+        $kirana = $this->placeOrder($batch, 'Kirana Ayu Wardhani', '-17 days 12:13', [[$printed, 1], [$plain, 1, $cream]]);
+        $this->pay($kirana, PaymentType::Dp, PaymentChannel::Midtrans, '-17 days 12:16');
 
-        $order = $this->placeOrder($batch, 'Hendra Wijaya', [['product' => $plain, 'variant' => $cream, 'qty' => 2]]);
-        $this->pay($order, PaymentType::Dp, PaymentChannel::Manual);
-        $this->advance($order, FulfillmentStatus::Processing);
+        $maya = $this->placeOrder($batch, 'Maya Sari', '-16 days 21:47', [[$plain, 1, $black]]);
+        $this->pay($maya, PaymentType::Dp, PaymentChannel::Manual, '-15 days 07:30');
 
-        $order = $this->placeOrder($batch, 'Intan Permata', [['product' => $printed, 'qty' => 1]]);
-        $this->attempt($order, PaymentType::Dp, PaymentChannel::Midtrans, PaymentAttemptStatus::Failed);
-        $this->pay($order, PaymentType::Dp, PaymentChannel::Midtrans);
-        $this->advance($order, FulfillmentStatus::Processing, FulfillmentStatus::Ready);
+        $joko = $this->placeOrder($batch, 'Joko Susilo', '-14 days 16:02', [[$plain, 3, $black]]);
+        $this->pay($joko, PaymentType::Dp, PaymentChannel::Manual, '-14 days 16:40');
 
-        $order = $this->placeOrder($batch, 'Joko Susilo', [['product' => $plain, 'variant' => $black, 'qty' => 3]]);
-        $this->pay($order, PaymentType::Dp, PaymentChannel::Manual);
-        $this->advance($order, FulfillmentStatus::Processing, FulfillmentStatus::Ready);
-        $this->pay($order, PaymentType::Final, PaymentChannel::Midtrans);
+        $nanda = $this->placeOrder($batch, 'Nanda Putra', '-12 days 23:18', [[$printed, 1]]);
 
-        $order = $this->placeOrder($batch, 'Kirana Ayu', [['product' => $printed, 'qty' => 1], ['product' => $plain, 'variant' => $cream, 'qty' => 1]]);
-        $this->pay($order, PaymentType::Dp, PaymentChannel::Midtrans);
-        $this->advance($order, FulfillmentStatus::Processing, FulfillmentStatus::Ready);
-        $this->pay($order, PaymentType::Final, PaymentChannel::Manual);
-        $order->update(['tracking_number' => 'DEMO-JNE-0001']);
-        $this->advance($order, FulfillmentStatus::Shipped);
+        $intan = $this->placeOrder($batch, 'Intan Permata', '-10 days 09:34', [[$printed, 1]]);
+        $this->attempt($intan, PaymentType::Dp, PaymentChannel::Midtrans, PaymentAttemptStatus::Failed, '-10 days 09:36');
+        $this->pay($intan, PaymentType::Dp, PaymentChannel::Midtrans, '-9 days 18:05');
 
-        $order = $this->placeOrder($batch, 'Lukman Hakim', [['product' => $printed, 'qty' => 2]]);
-        $this->pay($order, PaymentType::Dp, PaymentChannel::Manual);
-        $this->advance($order, FulfillmentStatus::Processing, FulfillmentStatus::Ready);
-        $this->pay($order, PaymentType::Final, PaymentChannel::Manual);
-        $order->update(['tracking_number' => 'DEMO-JNE-0002']);
-        $this->advance($order, FulfillmentStatus::Shipped, FulfillmentStatus::Completed);
+        $hendra = $this->placeOrder($batch, 'Hendra Wijaya', '-8 days 13:51', [[$plain, 2, $cream]]);
+        $this->pay($hendra, PaymentType::Dp, PaymentChannel::Manual, '-8 days 14:27');
 
-        $order = $this->placeOrder($batch, 'Maya Sari', [['product' => $plain, 'variant' => $black, 'qty' => 1]]);
-        $this->pay($order, PaymentType::Dp, PaymentChannel::Manual);
-        $this->advance($order, FulfillmentStatus::Cancelled);
-        $order->markRefunded();
+        $gita = $this->placeOrder($batch, 'Gita Maharani', '-6 days 20:39', [[$printed, 2]]);
+        $this->attempt($gita, PaymentType::Dp, PaymentChannel::Manual, PaymentAttemptStatus::Rejected, '-6 days 20:52');
 
-        $order = $this->placeOrder($batch, 'Nanda Putra', [['product' => $printed, 'qty' => 1]]);
-        $this->advance($order, FulfillmentStatus::Cancelled);
+        $fajar = $this->placeOrder($batch, 'Fajar Nugroho', '-5 days 19:07', [[$plain, 1, $black]]);
+        $this->attempt($fajar, PaymentType::Dp, PaymentChannel::Manual, PaymentAttemptStatus::Pending, '-5 days 19:15');
+
+        $this->advance($nanda, '-9 days 10:20', FulfillmentStatus::Cancelled);
+        $this->advance($maya, '-7 days 11:05', FulfillmentStatus::Cancelled);
+        $this->at('-7 days 15:40');
+        $maya->markRefunded();
+
+        foreach ([$lukman, $kirana, $joko, $intan] as $order) {
+            $this->advance($order, '-4 days 09:15', FulfillmentStatus::Processing);
+            $this->advance($order, '-3 days 13:00', FulfillmentStatus::Ready);
+        }
+
+        $this->advance($hendra, '-4 days 09:15', FulfillmentStatus::Processing);
+
+        $this->pay($lukman, PaymentType::Final, PaymentChannel::Manual, '-3 days 13:42');
+        $this->pay($kirana, PaymentType::Final, PaymentChannel::Manual, '-3 days 19:10');
+        $this->pay($joko, PaymentType::Final, PaymentChannel::Midtrans, '-1 day 20:23');
+        $this->ship($lukman, '-3 days 16:30', 'JP7715093412');
+        $this->ship($kirana, '-2 days 15:10', 'JP7715093427');
+        $this->advance($lukman, '-1 day 12:35', FulfillmentStatus::Completed);
 
         return $batch;
+    }
+
+    private function seedCancelledBatch(Store $store): void
+    {
+        $batch = $this->batch($store, 'PO Kaos Lengan Panjang', '-13 days 18:00', '+2 days 21:00', BatchStatus::Cancelled);
+        $this->product($batch, 'Kaos Lengan Panjang', 120000, 30, 'kaos-lengan-panjang.jpg');
+    }
+
+    private function seedClosedBatch(Store $store): void
+    {
+        $batch = $this->batch($store, 'PO Kit Kat Jepang Batch 4', '-10 days 18:00', '-1 day 21:00', BatchStatus::Closed);
+        $kitkat = $this->product($batch, 'Kit Kat Jepang', 95000, 20, 'kitkat-jepang.jpg');
+
+        foreach ([
+            ['Nur Aisyah', 2, '-9 days 10:22', PaymentChannel::Manual],
+            ['Oki Setiawan', 1, '-7 days 21:14', PaymentChannel::Midtrans],
+            ['Eka Putri', 4, '-4 days 18:37', PaymentChannel::Manual],
+            ['Putri Anggraini', 3, '-2 days 11:49', PaymentChannel::Manual],
+        ] as [$name, $qty, $when, $method]) {
+            $order = $this->placeOrder($batch, $name, $when, [[$kitkat, $qty]]);
+            $this->pay($order, PaymentType::Full, $method, $when.' +22 minutes');
+        }
+    }
+
+    private function seedOpenBatch(Store $store): void
+    {
+        $batch = $this->batch($store, 'PO Snack Jepang Batch 7', '-6 days 18:00', '+14 days 21:00', BatchStatus::Open, DpType::Percent, 50);
+
+        $banana = $this->product($batch, 'Tokyo Banana (isi 8)', 185000, 20, 'tokyo-banana.jpg');
+        $kitkat = $this->product($batch, 'Kit Kat Jepang', 95000, 30, 'kitkat-jepang.jpg');
+        $praline = $this->product($batch, 'Cokelat Praline Jepang (isi 25)', 250000, null, 'cokelat-praline.jpg');
+
+        $matcha = $kitkat->variants()->create(['name' => 'Matcha']);
+        $strawberry = $kitkat->variants()->create(['name' => 'Stroberi']);
+        $sake = $kitkat->variants()->create(['name' => 'Sake', 'extra_price' => 10000]);
+
+        $order = $this->placeOrder($batch, 'Budi Santoso', '-5 days 19:44', [[$kitkat, 3, $matcha], [$praline, 1]]);
+        $this->pay($order, PaymentType::Dp, PaymentChannel::Midtrans, '-5 days 19:49');
+
+        $order = $this->placeOrder($batch, 'Citra Dewi', '-4 days 12:08', [[$kitkat, 2, $sake]]);
+        $this->pay($order, PaymentType::Dp, PaymentChannel::Manual, '-4 days 12:31');
+
+        $order = $this->placeOrder($batch, 'Rizky Ramadhan', '-3 days 21:16', [[$banana, 2], [$kitkat, 1, $strawberry]]);
+        $this->pay($order, PaymentType::Dp, PaymentChannel::Manual, '-3 days 21:55');
+
+        $order = $this->placeOrder($batch, 'Kirana Ayu Wardhani', '-2 days 08:27', [[$banana, 1], [$praline, 1]]);
+        $this->pay($order, PaymentType::Dp, PaymentChannel::Manual, '-2 days 09:03');
+
+        $order = $this->placeOrder($batch, 'Dimas Pratama', '-1 day 20:50', [[$kitkat, 2, $matcha]]);
+        $this->pay($order, PaymentType::Dp, PaymentChannel::Manual, '-1 day 21:12');
+
+        $order = $this->placeOrder($batch, 'Ayu Lestari', '-95 minutes', [[$banana, 2]]);
+        $this->attempt($order, PaymentType::Dp, PaymentChannel::Manual, PaymentAttemptStatus::Pending, '-81 minutes');
+
+        $this->placeOrder($batch, 'Intan Permata', '-26 minutes', [[$kitkat, 1, $strawberry], [$praline, 1]]);
+    }
+
+    /**
+     * Closes ten minutes after seeding, to show automatic closing.
+     */
+    private function seedClosingSoonBatch(Store $store): void
+    {
+        $batch = $this->batch($store, 'PO Kaos Angkatan 2026', '-3 days 18:00', '+10 minutes', BatchStatus::Open);
+
+        $shirt = $this->product($batch, 'Kaos Angkatan', 85000, 50, 'kaos-angkatan.jpg');
+        $sizes = [];
+        foreach (['S' => 0, 'M' => 0, 'L' => 0, 'XL' => 5000, 'XXL' => 10000] as $size => $extra) {
+            $sizes[$size] = $shirt->variants()->create(['name' => $size, 'extra_price' => $extra]);
+        }
+
+        $order = $this->placeOrder($batch, 'Dimas Pratama', '-2 days 19:33', [[$shirt, 2, $sizes['M']]]);
+        $this->pay($order, PaymentType::Full, PaymentChannel::Midtrans, '-2 days 19:37');
+
+        $order = $this->placeOrder($batch, 'Nanda Putra', '-1 day 13:21', [[$shirt, 1, $sizes['L']], [$shirt, 1, $sizes['S']]]);
+        $this->pay($order, PaymentType::Full, PaymentChannel::Manual, '-1 day 13:58');
+
+        $order = $this->placeOrder($batch, 'Eka Putri', '-52 minutes', [[$shirt, 1, $sizes['XL']]]);
+        $this->attempt($order, PaymentType::Full, PaymentChannel::Manual, PaymentAttemptStatus::Pending, '-44 minutes');
+    }
+
+    private function seedDraftBatch(Store $store): void
+    {
+        $batch = $this->batch($store, 'PO Cokelat Jepang Batch 2', '+7 days 18:00', '+21 days 21:00', BatchStatus::Draft);
+        $this->product($batch, 'Cokelat Praline Jepang (isi 25)', 250000, 40, 'cokelat-praline.jpg');
     }
 
     /**
@@ -220,6 +325,8 @@ class DatabaseSeeder extends Seeder
      */
     private function seedReports(Store $store, Batch $batch): void
     {
+        $this->at('-8 days 22:47');
+
         $suspicious = Store::factory()
             ->for(User::factory()->state([
                 'name' => 'Rina Wulandari',
@@ -228,79 +335,129 @@ class DatabaseSeeder extends Seeder
             ]))
             ->create(['name' => 'Sepatu Murah Banget', 'slug' => 'sepatu-murah-banget']);
 
-        $shoes = Batch::factory()->for($suspicious)->open()->create([
-            'title' => 'PO Sepatu Lari Diskon 90%',
-            'slug' => 'po-sepatu-lari-diskon-90',
-            'opens_at' => now()->subDay(),
-            'closes_at' => now()->addDays(3),
-        ]);
+        $shoes = $this->batch($suspicious, 'PO Sepatu Lari Diskon 90%', '-1 day 08:00', '+3 days 21:00', BatchStatus::Open);
         $this->product($shoes, 'Sepatu Lari', 99000, 100, 'sepatu-lari.jpg');
 
-        Report::factory()->for($suspicious)->for($shoes)->create([
-            'reporter_contact' => 'ayu@example.com',
-            'reason' => 'Harga terlalu murah untuk sepatu bermerek, curiga penipuan.',
-        ]);
-
-        Report::factory()->for($suspicious)->create([
-            'reporter_contact' => '6281298765432',
-            'reason' => 'Penjual minta transfer ke rekening pribadi lewat chat.',
-            'status' => ReportStatus::Reviewed,
-        ]);
-
-        Report::factory()->for($store)->for($batch)->create([
-            'reporter_contact' => 'budi@example.com',
-            'reason' => 'Pesanan sudah lunas tapi belum ada kabar pengiriman.',
-            'status' => ReportStatus::ActedOn,
-        ]);
+        $this->report($suspicious, null, '-6 days 14:20', ReportStatus::Reviewed, 'Penjual minta transfer ke rekening pribadi lewat chat, bukan lewat halaman pesanan.');
+        $this->report($store, $batch, '-2 days 10:11', ReportStatus::ActedOn, 'Pesanan sudah lunas tapi belum ada kabar pengiriman.');
+        $this->report($suspicious, $shoes, '-3 hours', ReportStatus::Open, 'Harga terlalu murah untuk sepatu bermerek, curiga penipuan.');
     }
 
     /**
-     * One batch in each status the batches above do not cover. Seeded last, so the IDs above stay the same.
+     * More sellers, so the admin pages look like a platform and not like one shop.
      */
-    private function seedOtherBatches(Store $store): void
+    private function seedOtherSellers(): void
     {
-        $draft = Batch::factory()->for($store)->create([
-            'title' => 'PO Royce Desember',
-            'slug' => 'po-royce-desember',
-            'status' => BatchStatus::Draft,
-            'opens_at' => now()->addDays(7),
-            'closes_at' => now()->addDays(21),
-        ]);
-        $this->product($draft, 'Royce Nama Chocolate', 250000, 40, 'royce-nama-chocolate.jpg');
+        foreach ([
+            ['Clarissa Wijaya', 'clarissa@pokita.test', 'Manis Titip', true, '-95 days 19:40', 'PO Cokelat Akhir Tahun', 'Cokelat Praline Jepang (isi 25)', 245000, 'cokelat-praline.jpg', ['Kirana Ayu Wardhani', 'Oki Setiawan', 'Gita Maharani', 'Budi Santoso']],
+            ['Andre Setiadi', 'andre@pokita.test', 'Kaos Komunitas', true, '-61 days 13:25', 'PO Kaos Lari Pagi', 'Kaos Lengan Panjang', 115000, 'kaos-lengan-panjang.jpg', ['Joko Susilo', 'Rizky Ramadhan', 'Lukman Hakim', 'Fajar Nugroho']],
+            ['Mega Puspitasari', 'mega@pokita.test', 'Tas Kanvas Mega', false, '-12 days 21:08', 'PO Totebag Wisuda', 'Totebag Kanvas Sablon', 78000, 'totebag-sablon.jpg', ['Nur Aisyah', 'Maya Sari', 'Putri Anggraini', 'Ayu Lestari']],
+        ] as $index => [$name, $email, $storeName, $verified, $joined, $title, $productName, $price, $image, $buyers]) {
+            $this->at($joined);
 
-        $closed = Batch::factory()->for($store)->create([
-            'title' => 'PO Kit Kat Oktober',
-            'slug' => 'po-kit-kat-oktober',
-            'status' => BatchStatus::Closed,
-            'opens_at' => now()->subDays(10),
-            'closes_at' => now()->subDay(),
-        ]);
-        $kitkat = $this->product($closed, 'Kit Kat Jepang', 95000, 20, 'kitkat-jepang.jpg');
-        $this->pay($this->placeOrder($closed, 'Nur Aisyah', [['product' => $kitkat, 'qty' => 2]]), PaymentType::Full, PaymentChannel::Manual);
-        $this->pay($this->placeOrder($closed, 'Oki Setiawan', [['product' => $kitkat, 'qty' => 1]]), PaymentType::Full, PaymentChannel::Midtrans);
+            $store = Store::factory()
+                ->for(User::factory()->state(['name' => $name, 'email' => $email, 'password' => config('app.demo_password')]))
+                ->create(['name' => $storeName, 'slug' => Str::slug($storeName), 'verified_at' => $verified ? now()->addDays(2) : null]);
+            $store->paymentMethods()->create(['type' => PaymentMethodType::Bank, 'provider' => 'Mandiri', 'account_name' => $name, 'account_number' => '13700'.$index.'48215']);
 
-        $completed = Batch::factory()->for($store)->create([
-            'title' => 'PO Tokyo Banana September',
-            'slug' => 'po-tokyo-banana-september',
-            'status' => BatchStatus::Completed,
-            'opens_at' => now()->subDays(50),
-            'closes_at' => now()->subDays(40),
-        ]);
-        $banana = $this->product($completed, 'Tokyo Banana (isi 8)', 185000, 15, 'tokyo-banana.jpg');
-        foreach (['Putri Anggraini' => 1, 'Rizky Ramadhan' => 2] as $name => $qty) {
-            $order = $this->placeOrder($completed, $name, [['product' => $banana, 'qty' => $qty]]);
-            $this->pay($order, PaymentType::Full, PaymentChannel::Manual);
-            $this->advance($order, FulfillmentStatus::Processing, FulfillmentStatus::Ready, FulfillmentStatus::Shipped, FulfillmentStatus::Completed);
+            $batch = $this->batch($store, $title, '-4 days 17:00', '+'.(6 + $index).' days 21:00', BatchStatus::Open);
+            $product = $this->product($batch, $productName, $price, 50, $image);
+
+            foreach ($buyers as $position => $buyer) {
+                $when = '-'.(76 - $position * 19 - $index * 3).' hours';
+                $order = $this->placeOrder($batch, $buyer, $when, [[$product, 1 + $position % 2]]);
+
+                if ($position !== 3) {
+                    $this->pay($order, PaymentType::Full, PaymentChannel::Midtrans, $when.' +6 minutes');
+                }
+            }
+        }
+    }
+
+    /**
+     * The IP addresses come from the range reserved for documentation, so they belong to nobody.
+     */
+    private function seedLogins(): void
+    {
+        $browsers = [
+            'Mozilla/5.0 (Linux; Android 15; SM-A556E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
+        ];
+        $logins = [];
+
+        foreach (User::query()->oldest('id')->get() as $index => $user) {
+            $login = ['user' => $user, 'ip_address' => '203.0.113.'.(20 + $index * 7), 'user_agent' => $browsers[$index % 3]];
+
+            if (! $user->isAdmin()) {
+                $logins[] = [...$login, 'type' => LoginType::SignUp, 'at' => $user->created_at?->toImmutable()];
+            }
+
+            foreach ([3, 1] as $daysAgo) {
+                $logins[] = [...$login, 'type' => LoginType::LogIn, 'at' => $this->now->modify("-{$daysAgo} days")->setTime(8 + $index * 2, 12 + $index * 6)];
+            }
         }
 
-        $cancelled = Batch::factory()->for($store)->create([
-            'title' => 'PO Kaos Lengan Panjang',
-            'slug' => 'po-kaos-lengan-panjang',
-            'status' => BatchStatus::Cancelled,
-            'opens_at' => now()->subDays(6),
-            'closes_at' => now()->addDays(8),
+        // The admin's list is sorted by id, so save them in the order they happened.
+        foreach (collect($logins)->sortBy('at') as ['user' => $user, 'at' => $at, 'type' => $type, 'ip_address' => $ip, 'user_agent' => $browser]) {
+            Carbon::setTestNow($at);
+            $user->loginRecords()->create(['type' => $type, 'ip_address' => $ip, 'user_agent' => $browser]);
+        }
+    }
+
+    /**
+     * The seller's bell for the orders and proofs of the last day. Seeding fakes notifications, so these are saved by hand.
+     */
+    private function seedSellerAlerts(): void
+    {
+        $ownBatch = fn ($batches) => $batches->whereRelation('store', 'user_id', $this->seller->id);
+
+        $orders = Order::query()->whereHas('batch', $ownBatch)->where('created_at', '>=', $this->now->subDay())->with('batch')->get();
+        $proofs = Payment::query()
+            ->where('method', PaymentChannel::Manual)
+            ->where('status', PaymentAttemptStatus::Pending)
+            ->whereHas('order.batch', $ownBatch)
+            ->with('order')
+            ->get();
+
+        foreach ($orders->toBase()->concat($proofs)->sortBy('created_at') as $row) {
+            $alert = $row instanceof Order ? new NewOrder($row) : new ProofUploaded($row);
+            Carbon::setTestNow($row->created_at);
+
+            $this->seller->notifications()->create([
+                'id' => (string) Str::uuid(),
+                'type' => $alert::class,
+                'data' => $alert->toArray($this->seller),
+                'read_at' => $row->created_at?->isBefore($this->now->subHours(12)) ? now()->addHour() : null,
+            ]);
+        }
+    }
+
+    private function report(Store $store, ?Batch $batch, string $when, ReportStatus $status, string $reason): void
+    {
+        $this->at($when);
+
+        Report::factory()->for($store)->create([
+            'batch_id' => $batch?->id,
+            'reporter_contact' => $this->newPhone(),
+            'reason' => $reason,
+            'status' => $status,
         ]);
-        $this->product($cancelled, 'Kaos Lengan Panjang', 120000, 30, 'kaos-angkatan.jpg');
+    }
+
+    private function batch(Store $store, string $title, string $opens, string $closes, BatchStatus $status, DpType $dpType = DpType::None, int $dpValue = 0): Batch
+    {
+        $this->at($opens);
+
+        return Batch::factory()->for($store)->create([
+            'title' => $title,
+            'slug' => Str::slug($title),
+            'status' => $status,
+            'opens_at' => $this->now->modify($opens),
+            'closes_at' => $this->now->modify($closes),
+            'dp_type' => $dpType,
+            'dp_value' => $dpValue,
+        ]);
     }
 
     private function product(Batch $batch, string $name, int $price, ?int $quota, string $image): Product
@@ -314,21 +471,25 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * Copies item names and prices the way checkout does.
+     * Copies item names and prices the way checkout does. Buyers here gave no email, because changing
+     * a demo order's status on a live server would write to whoever owns the address.
      *
-     * @param  list<array{product: Product, qty: int, variant?: ProductVariant}>  $lines
+     * @param  list<array{0: Product, 1: int, 2?: ProductVariant}>  $lines
      */
-    private function placeOrder(Batch $batch, string $customerName, array $lines): Order
+    private function placeOrder(Batch $batch, string $customerName, string $when, array $lines): Order
     {
+        $this->at($when);
+
         $items = collect($lines)->map(function (array $line) {
-            $variant = $line['variant'] ?? null;
+            [$product, $qty] = $line;
+            $variant = $line[2] ?? null;
 
             return [
-                'product_id' => $line['product']->id,
+                'product_id' => $product->id,
                 'variant_id' => $variant?->id,
-                'item_name' => $variant ? "{$line['product']->name} ({$variant->name})" : $line['product']->name,
-                'unit_price' => $line['product']->price + ($variant->extra_price ?? 0),
-                'qty' => $line['qty'],
+                'item_name' => $variant ? "{$product->name} ({$variant->name})" : $product->name,
+                'unit_price' => $product->price + ($variant->extra_price ?? 0),
+                'qty' => $qty,
             ];
         });
 
@@ -336,9 +497,9 @@ class DatabaseSeeder extends Seeder
 
         $order = Order::factory()->for($batch)->create([
             'customer_name' => $customerName,
-            'customer_whatsapp' => fake()->unique()->numerify('62812########'),
-            'customer_email' => Str::lower(Str::before($customerName, ' ')).'@example.com',
-            'shipping_address' => fake()->randomElement(self::ADDRESSES),
+            'customer_whatsapp' => $this->phones[$customerName] ??= $this->newPhone(),
+            'customer_email' => null,
+            'shipping_address' => self::CUSTOMERS[$customerName],
             'subtotal' => $subtotal,
             'dp_amount' => $batch->dpAmountFor($subtotal),
         ]);
@@ -349,12 +510,23 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
+     * Two digits longer than a real number, so the WhatsApp links of the demo orders reach nobody.
+     */
+    private function newPhone(): string
+    {
+        return fake()->randomElement(self::PHONE_PREFIXES).fake()->unique()->numerify('##########');
+    }
+
+    /**
      * An attempt that is not paid: pending, failed, or rejected.
      */
-    private function attempt(Order $order, PaymentType $type, PaymentChannel $method, PaymentAttemptStatus $status, bool $withProof = false): Payment
+    private function attempt(Order $order, PaymentType $type, PaymentChannel $method, PaymentAttemptStatus $status, string $when): Payment
     {
+        $this->at($when);
+
         $number = $order->payments()->where('type', $type)->count() + 1;
         $amount = $type === PaymentType::Dp ? $order->dp_amount : $order->amountDue();
+        $rejected = $status === PaymentAttemptStatus::Rejected;
 
         return Payment::factory()->for($order)->create([
             'type' => $type,
@@ -364,35 +536,89 @@ class DatabaseSeeder extends Seeder
             'gateway_order_id' => $method === PaymentChannel::Midtrans
                 ? 'POK-'.$order->code.'-'.Str::upper($type->value).'-'.$number
                 : null,
-            'proof_path' => $withProof
-                ? $this->copyImage('transfer-proof.jpg', 'proofs/demo-'.Str::slug($order->customer_name)."-{$type->value}-{$number}.jpg", 'private')
+            'proof_path' => $method === PaymentChannel::Manual
+                ? $this->transferReceipt("proofs/{$order->code}-{$type->value}-{$number}.jpg", $order->customer_name, $amount, blurred: $rejected)
                 : null,
-            'rejection_reason' => $status === PaymentAttemptStatus::Rejected
-                ? 'Bukti transfer buram, mohon unggah ulang.'
-                : null,
-            'verified_by' => $status === PaymentAttemptStatus::Rejected ? $this->seller->id : null,
+            'rejection_reason' => $rejected ? 'Bukti transfer buram, mohon unggah ulang.' : null,
+            'verified_by' => $rejected ? $this->seller->id : null,
         ]);
     }
 
-    private function pay(Order $order, PaymentType $type, PaymentChannel $method): void
+    /**
+     * The seller confirms the payment a few minutes after it was made.
+     */
+    private function pay(Order $order, PaymentType $type, PaymentChannel $method, string $when): void
     {
-        $payment = $this->attempt($order, $type, $method, PaymentAttemptStatus::Pending, withProof: $method === PaymentChannel::Manual);
+        $payment = $this->attempt($order, $type, $method, PaymentAttemptStatus::Pending, $when);
 
         $payment->verified_by = $method === PaymentChannel::Manual ? $this->seller->id : null;
+
+        if ($method === PaymentChannel::Manual) {
+            $this->at($when.' +12 minutes');
+        }
 
         $order->recordPayment($payment);
     }
 
-    private function advance(Order $order, FulfillmentStatus ...$statuses): void
+    private function advance(Order $order, string $when, FulfillmentStatus $status): void
     {
-        foreach ($statuses as $status) {
-            $order->updateFulfillmentStatus($status);
-        }
+        $this->at($when);
+        $order->updateFulfillmentStatus($status);
     }
 
-    private function copyImage(string $file, string $path, string $disk = 'public'): string
+    private function ship(Order $order, string $when, string $trackingNumber): void
     {
-        Storage::disk($disk)->put($path, File::get(database_path("seeders/images/{$file}")));
+        $order->update(['tracking_number' => $trackingNumber]);
+        $this->advance($order, $when, FulfillmentStatus::Shipped);
+    }
+
+    /**
+     * Draws a receipt with the order's own amount and date, in the style of a banking app's screenshot.
+     */
+    private function transferReceipt(string $path, string $sender, int $amount, bool $blurred): string
+    {
+        $image = imagecreatetruecolor(540, 760);
+        $white = (int) imagecolorallocate($image, 255, 255, 255);
+        $green = (int) imagecolorallocate($image, 22, 128, 92);
+        $dark = (int) imagecolorallocate($image, 32, 38, 46);
+        $grey = (int) imagecolorallocate($image, 112, 120, 130);
+
+        imagefill($image, 0, 0, $white);
+        imagefilledrectangle($image, 0, 0, 540, 170, $green);
+        $this->write($image, 24, 40, 75, $white, 'Transfer Berhasil', bold: true);
+        $this->write($image, 14, 40, 115, $white, datetime_wib(now()));
+
+        $rows = ['Nominal' => rupiah($amount), 'Dari' => $sender, 'Ke' => 'Rara Anindita', 'Rekening tujuan' => 'BCA '.self::BCA_ACCOUNT, 'Biaya admin' => 'Rp 0', 'No. referensi' => now()->format('ymdHis').fake()->numerify('######')];
+        $y = 225;
+
+        foreach ($rows as $label => $value) {
+            $this->write($image, 12, 40, $y, $grey, $label);
+            $this->write($image, 18, 40, $y + 34, $dark, $value, bold: true);
+            $y += 88;
+        }
+
+        if ($blurred) {
+            $small = imagescale($image, 54, 76);
+            $image = ($small ? imagescale($small, 540, 760) : false) ?: $image;
+        }
+
+        ob_start();
+        imagejpeg($image, null, 85);
+        Storage::disk('private')->put($path, (string) ob_get_clean());
+
+        return $path;
+    }
+
+    private function write(GdImage $image, int $size, int $x, int $y, int $color, string $text, bool $bold = false): void
+    {
+        $font = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSans'.($bold ? '-Bold' : '').'.ttf');
+
+        imagettftext($image, $size, 0, $x, $y, $color, $font, $text);
+    }
+
+    private function copyImage(string $file, string $path): string
+    {
+        Storage::disk('public')->put($path, File::get(database_path("seeders/images/{$file}")));
 
         return $path;
     }

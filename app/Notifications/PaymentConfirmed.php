@@ -42,7 +42,7 @@ class PaymentConfirmed extends BuyerNotification
             ->subject(__('Payment received for order :code', ['code' => $notifiable->code]))
             ->line(__(':store received your :payment of :amount for order :code.', [
                 'store' => $store,
-                'payment' => strtolower($this->payment->type->label()),
+                'payment' => label_in_sentence($this->payment->type->label()),
                 'amount' => rupiah($this->payment->amount),
                 'code' => $notifiable->code,
             ]));

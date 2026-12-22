@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\BatchStatus;
 use App\Enums\FulfillmentStatus;
 use App\Enums\PaymentAttemptStatus;
 use App\Enums\PaymentChannel;
@@ -32,6 +33,7 @@ class PaymentReviewController extends Controller
                 ->where('payment_status', PaymentStatus::DpPaid)
                 ->whereIn('fulfillment_status', [FulfillmentStatus::Pending, FulfillmentStatus::Processing])
                 ->whereRelation('batch', 'store_id', $storeId)
+                ->whereRelation('batch', 'status', '!=', BatchStatus::Cancelled)
                 ->with('batch')
                 ->oldest()
                 ->oldest('id')

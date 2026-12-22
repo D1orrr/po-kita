@@ -15,6 +15,7 @@ use App\Http\Controllers\BulkOrderStatusController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FinalPaymentRequestController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\ManualPaymentController;
 use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\MidtransPaymentController;
@@ -34,6 +35,7 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\RegisteredUserController;
 
 Route::view('/', 'welcome')->name('home');
+Route::post('locale', LocaleController::class)->name('locale.update');
 
 // Fortify's sign-up route, again with a limit on new accounts per IP address. This file loads after
 // Fortify's routes, so this definition replaces Fortify's own.

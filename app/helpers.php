@@ -32,12 +32,12 @@ if (! function_exists('datetime_wib')) {
 if (! function_exists('whatsapp_number')) {
     /**
      * WhatsApp numbers are saved as 628…, the format wa.me links need. Buyers also type them as
-     * 0812…, 812…, +62 812…, and +62 0812….
+     * 0812…, 812…, +62 812…, and +62 0812…. After a plus comes a country code, so +81 90… (Japan) is not 0819….
      */
     function whatsapp_number(string $input): string
     {
         $digits = preg_replace('/\D/', '', $input);
 
-        return preg_replace('/^(?:(?:62)?0|(?=8))/', '62', $digits);
+        return preg_replace(str_contains($input, '+') ? '/^(?:62)?0/' : '/^(?:(?:62)?0|(?=8))/', '62', $digits);
     }
 }

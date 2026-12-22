@@ -31,6 +31,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PublicBatchController;
 use App\Http\Controllers\PublicStoreController;
 use App\Http\Controllers\StoreController;
+use App\Http\Middleware\RedirectOldLinks;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\RegisteredUserController;
 
@@ -43,9 +44,11 @@ Route::post('register', [RegisteredUserController::class, 'store'])
     ->middleware(['guest:'.config('fortify.guard'), 'throttle:register'])
     ->name('register.store');
 
-Route::get('stores/{store:slug}', PublicStoreController::class)->name('stores.public');
-Route::get('po/{batch:slug}', PublicBatchController::class)->name('batches.public');
-Route::get('po/{batch:slug}/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
+Route::middleware(RedirectOldLinks::class)->group(function () {
+    Route::get('stores/{store:slug}', PublicStoreController::class)->name('stores.public');
+    Route::get('po/{batch:slug}', PublicBatchController::class)->name('batches.public');
+    Route::get('po/{batch:slug}/checkout', [CheckoutController::class, 'create'])->name('checkout.create');
+});
 Route::post('po/{batch:slug}/checkout', [CheckoutController::class, 'store'])->middleware('throttle:checkout')->name('checkout.store');
 
 Route::middleware('signed')->group(function () {

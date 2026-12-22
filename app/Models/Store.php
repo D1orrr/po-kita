@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\KeepsOldLinks;
 use Carbon\CarbonImmutable;
 use Database\Factories\StoreFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -26,6 +27,8 @@ class Store extends Model
 {
     /** @use HasFactory<StoreFactory> */
     use HasFactory;
+
+    use KeepsOldLinks;
 
     /**
      * Get the attributes that should be cast.

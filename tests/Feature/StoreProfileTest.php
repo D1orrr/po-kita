@@ -85,10 +85,10 @@ test('a seller cannot edit another seller\'s store', function () {
         ->and($seller->refresh()->name)->toBe('Diambil Alih');
 });
 
-test('the store link field warns that changing it breaks shared links', function () {
+test('the store link field says that shared links keep working after a change', function () {
     $store = Store::factory()->create(['slug' => 'jastip-demo']);
 
     $this->actingAs($store->user)
         ->get(route('store.edit'))
-        ->assertSee('Your store page is at '.route('stores.public', $store).'. Changing it breaks links you already shared.');
+        ->assertSee('Your store page is at '.route('stores.public', $store).'. Links you already shared keep working if you change it.');
 });

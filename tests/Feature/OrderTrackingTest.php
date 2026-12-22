@@ -58,3 +58,13 @@ test('the tracking page rejects an unsigned or edited link', function () {
 
     $this->get(URL::signedRoute('orders.track', $other))->assertOk();
 });
+
+test('the order page shows how far the order is, except for a cancelled order', function () {
+    $order = Order::factory()->create(['fulfillment_status' => FulfillmentStatus::Ready]);
+
+    $this->get(URL::signedRoute('orders.track', $order))->assertSeeInOrder(['Order progress', 'Pending', 'Processing', 'aria-current="step"', 'Ready', 'Shipped', 'Completed'], false);
+
+    $order->forceFill(['fulfillment_status' => FulfillmentStatus::Cancelled])->save();
+
+    $this->get(URL::signedRoute('orders.track', $order))->assertDontSee('Order progress');
+});

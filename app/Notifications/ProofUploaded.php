@@ -18,7 +18,7 @@ class ProofUploaded extends SellerAlert
             'title' => __('Transfer proof for order :code', ['code' => $this->payment->order->code]),
             'body' => __(':name sent a proof for the :payment of :amount. Check it on the Payments page.', [
                 'name' => $this->payment->order->customer_name,
-                'payment' => strtolower($this->payment->type->label()),
+                'payment' => label_in_sentence($this->payment->type->label()),
                 'amount' => rupiah($this->payment->amount),
             ]),
             'url' => route('payments.index', [], false),

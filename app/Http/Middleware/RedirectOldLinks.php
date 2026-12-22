@@ -21,7 +21,7 @@ class RedirectOldLinks
             foreach ($route->parameters() as $name => $model) {
                 if ($model instanceof Model && $model->getAttribute('slug') !== $route->originalParameter($name)) {
                     // Not permanent, because browsers would remember it even after the seller changes the link back.
-                    return redirect()->route((string) $route->getName(), [$name => $model, ...$request->query()]);
+                    return redirect()->route((string) $route->getName(), [...$request->query(), $name => $model]);
                 }
             }
         }

@@ -14,7 +14,7 @@ beforeEach(function () {
 /**
  * @return array<string, mixed>
  */
-function batchForm(Batch $batch, string $slug): array
+function batchFormWithSlug(Batch $batch, string $slug): array
 {
     return [
         'title' => $batch->title,
@@ -26,9 +26,10 @@ function batchForm(Batch $batch, string $slug): array
 }
 
 test('a batch link that was shared before still opens the batch', function () {
-    $this->actingAs($this->store->user)->put(route('batches.update', $this->batch), batchForm($this->batch, 'snack-jepang'))->assertSessionHasNoErrors();
+    $this->actingAs($this->store->user)->put(route('batches.update', $this->batch), batchFormWithSlug($this->batch, 'snack-jepang'))->assertSessionHasNoErrors();
 
     $this->get('/po/po-snack?utm_source=ig')->assertRedirect('/po/snack-jepang?utm_source=ig');
+    $this->get('/po/po-snack?batch=something-else')->assertRedirect('/po/snack-jepang');
     $this->get('/po/po-snack/checkout')->assertRedirect('/po/snack-jepang/checkout');
     $this->get('/po/snack-jepang')->assertOk()->assertSee('PO Snack');
     $this->get('/po/something-else')->assertNotFound();
@@ -69,7 +70,7 @@ test('another seller cannot take over a link that still leads to someone else', 
     $other = Store::factory()->create();
     $otherBatch = Batch::factory()->for($other)->create();
 
-    $this->actingAs($other->user)->put(route('batches.update', $otherBatch), batchForm($otherBatch, 'po-snack'))->assertSessionHasErrors('slug');
+    $this->actingAs($other->user)->put(route('batches.update', $otherBatch), batchFormWithSlug($otherBatch, 'po-snack'))->assertSessionHasErrors('slug');
     $this->actingAs($other->user)->put(route('store.update'), ['name' => 'Toko Lain', 'slug' => 'jastip-nara'])->assertSessionHasErrors('slug');
 
     // The same words are free as the other kind of link.

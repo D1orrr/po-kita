@@ -128,6 +128,8 @@ class Payment extends Model
     /**
      * Applies a transaction status from Midtrans's Get Status API, with the order and payment rows locked.
      * Only a pending attempt changes, so repeated or out-of-order notifications are ignored.
+     * A denied card is not the end: the buyer can try another card or method on the same Snap page, under the same
+     * order id. So a denied attempt stays pending until its Snap token has run out (24 hours).
      *
      * @param  array<string, mixed>  $status
      */
@@ -139,7 +141,8 @@ class Payment extends Model
 
         $transaction = $status['transaction_status'] ?? null;
         $paid = $transaction === 'settlement' || ($transaction === 'capture' && ($status['fraud_status'] ?? null) === 'accept');
-        $failed = in_array($transaction, ['deny', 'cancel', 'expire', 'failure'], true);
+        $failed = in_array($transaction, ['cancel', 'expire', 'failure'], true)
+            || ($transaction === 'deny' && $this->created_at?->isBefore(now()->subDay()));
 
         DB::transaction(function () use ($status, $paid, $failed) {
             $order = Order::query()->lockForUpdate()->findOrFail($this->order_id);

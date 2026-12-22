@@ -25,7 +25,7 @@ class PaymentReminder extends BuyerNotification
         return $this->message($notifiable)
             ->subject(__('Reminder: :amount due for order :code', ['amount' => $amount, 'code' => $notifiable->code]))
             ->line(__('The :payment of :amount for your order :code from :store is still due.', [
-                'payment' => strtolower($type->label()),
+                'payment' => label_in_sentence($type->label()),
                 'amount' => $amount,
                 'code' => $notifiable->code,
                 'store' => $notifiable->batch->store->name,

@@ -1,3 +1,4 @@
+@use('App\Enums\BatchStatus')
 @use('App\Enums\FulfillmentStatus')
 @use('App\Enums\PaymentAttemptStatus')
 @use('App\Enums\PaymentChannel')
@@ -21,6 +22,8 @@
         FulfillmentStatus::Completed => __('Mark completed'),
         default => null,
     };
+
+    $poCancelled = $order->batch->status === BatchStatus::Cancelled && $status->canMoveTo(FulfillmentStatus::Cancelled);
 
     $refundable = $status === FulfillmentStatus::Cancelled
         && $order->amount_paid > 0
@@ -51,7 +54,13 @@
         <section class="space-y-3" aria-labelledby="next-heading">
             <flux:heading size="lg" level="2" id="next-heading">{{ __('Next step') }}</flux:heading>
 
-            @if ($next === FulfillmentStatus::Shipped)
+            @if ($poCancelled)
+                <flux:text>
+                    {{ $order->amount_paid > 0
+                        ? __('This PO was cancelled. Send the :amount back to the buyer, cancel this order, then mark it refunded.', ['amount' => rupiah($order->amount_paid)])
+                        : __('This PO was cancelled and nothing was paid, so you can cancel this order.') }}
+                </flux:text>
+            @elseif ($next === FulfillmentStatus::Shipped)
                 @if ($order->payment_status === PaymentStatus::Paid)
                     <form method="POST" action="{{ route('orders.status', $order) }}" class="flex flex-wrap items-end gap-3">
                         @csrf

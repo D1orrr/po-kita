@@ -32,8 +32,8 @@ test('the recap totals match the seeded orders', function () {
     Storage::fake('private');
     $this->seed();
 
-    $totebags = Batch::where('slug', 'po-totebag-kanvas-oktober')->firstOrFail();
-    $snacks = Batch::where('slug', 'po-snack-jepang-november')->firstOrFail();
+    $totebags = Batch::where('slug', 'po-totebag-kanvas')->firstOrFail();
+    $snacks = Batch::where('slug', 'po-snack-jepang')->firstOrFail();
 
     // Fajar, Gita, and Nanda have not paid, and Maya's order was cancelled and refunded.
     expect(recapQuantities($totebags))->toBe([

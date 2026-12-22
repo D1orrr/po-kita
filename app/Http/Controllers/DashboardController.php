@@ -40,7 +40,7 @@ class DashboardController extends Controller
                 ->whereRelation('order.batch', 'store_id', $store->id)
                 ->count(),
             'newOrderCount' => $orders()->where('created_at', '>=', now()->subDay())->count(),
-            'newOrders' => $orders()->where('created_at', '>=', now()->subDay())->with('batch')->latest('id')->take(5)->get(),
+            'newOrders' => $orders()->where('created_at', '>=', now()->subDay())->with('batch')->latest()->latest('id')->take(5)->get(),
             'activeBatches' => $store->batches()
                 ->whereIn('status', [BatchStatus::Open, BatchStatus::Closed, BatchStatus::Fulfilling])
                 ->withCount(['activeOrders', 'unpaidOrders'])

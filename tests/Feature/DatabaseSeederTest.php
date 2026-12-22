@@ -62,7 +62,7 @@ test('the seeder copies the demo images into storage', function () {
 
     $proof = Payment::whereNotNull('proof_path')->firstOrFail();
 
-    Storage::disk('public')->assertExists('logos/jastip-demo.png');
+    Storage::disk('public')->assertExists('logos/jastip-nara.png');
     Storage::disk('private')->assertExists($proof->proof_path);
 });
 
@@ -100,4 +100,16 @@ test('seeded order codes use only the characters real codes use', function () {
     $this->seed();
 
     expect(Order::pluck('code')->all())->not->toBeEmpty()->each->toMatch('/^['.PlaceOrder::CODE_ALPHABET.']{6}$/');
+});
+
+test('the demo data is spread over time and leaves the clock alone', function () {
+    $this->travelTo('2026-10-24 09:00');
+
+    $this->seed();
+
+    expect(now()->toDateTimeString())->toBe('2026-10-24 09:00:00')
+        ->and(Payment::whereNotNull('paid_at')->get()->map(fn (Payment $payment) => $payment->paid_at->toDateString())->unique()->count())->toBeGreaterThan(15)
+        ->and(Order::where('created_at', '>', now())->count())->toBe(0)
+        ->and(Payment::where('paid_at', '>', now())->count())->toBe(0)
+        ->and(Batch::where('slug', 'po-snack-jepang')->sole()->title)->toBe('PO Snack Jepang November');
 });

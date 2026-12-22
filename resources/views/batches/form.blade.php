@@ -21,7 +21,7 @@
         name="slug"
         :label="__('Batch link')"
         :description="$batch
-            ? __('Buyers order at :url. Changing it breaks links you already shared.', ['url' => route('batches.public', $batch)])
+            ? __('Buyers order at :url. Links you already shared keep working if you change it.', ['url' => route('batches.public', $batch)])
             : __('The end of your order link, :base/your-batch. Leave it empty to use the title.', ['base' => url('po')])"
         :value="old('slug', $batch?->slug)"
     />

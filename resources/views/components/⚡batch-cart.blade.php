@@ -164,7 +164,7 @@ new class extends Component {
             $inCart = $this->quantityOf($product);
         @endphp
 
-        <div wire:key="product-{{ $product->id }}" class="rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800">
+        <div wire:key="product-{{ $product->id }}" id="product-{{ $product->id }}" class="scroll-mt-6 target:ring-2 target:ring-zinc-800 dark:target:ring-white rounded-xl border border-zinc-200 bg-white dark:border-zinc-700 dark:bg-zinc-800">
             <div class="flex gap-4 p-4">
                 @if ($product->imageUrl())
                     <img src="{{ $product->imageUrl() }}" alt="" class="size-16 shrink-0 rounded-lg object-cover">

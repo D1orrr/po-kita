@@ -26,7 +26,7 @@
                 name="slug"
                 :label="__('Store link')"
                 :description="$store
-                    ? __('Your store page is at :url. Changing it breaks links you already shared.', ['url' => route('stores.public', $store)])
+                    ? __('Your store page is at :url. Links you already shared keep working if you change it.', ['url' => route('stores.public', $store)])
                     : __('Lowercase letters, numbers, and hyphens. Leave it empty to use the store name.')"
                 :value="old('slug', $store?->slug)"
             />

@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\DpType;
 use App\Models\Batch;
+use App\Models\OldLink;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
@@ -28,7 +29,14 @@ class BatchRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:100'],
-            'slug' => ['required', 'string', 'max:60', Rule::unique(Batch::class)->ignore($this->route('batch'))],
+            'slug' => [
+                'required',
+                'string',
+                'max:60',
+                Rule::unique(Batch::class)->ignore($this->route('batch')),
+                // Another batch's earlier link still leads its buyers there, so it cannot be taken over.
+                Rule::unique(OldLink::class)->whereNotNull('batch_id')->whereNot('batch_id', $this->route('batch')->id ?? 0),
+            ],
             // MySQL TIMESTAMP columns hold only 1970 to January 2038, so a mistyped year cannot reach the database.
             'opens_at' => ['required', 'date', 'after:2000-01-01'],
             'closes_at' => ['required', 'date', 'after:opens_at', 'before:2038-01-01'],

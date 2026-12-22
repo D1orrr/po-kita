@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\OldLink;
 use App\Models\Store;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,7 +28,14 @@ class UpdateStoreRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'slug' => ['required', 'string', 'max:60', Rule::unique(Store::class)->ignore($this->user()->store?->id)],
+            'slug' => [
+                'required',
+                'string',
+                'max:60',
+                Rule::unique(Store::class)->ignore($this->user()->store?->id),
+                // Another store's earlier link still leads its buyers there, so it cannot be taken over.
+                Rule::unique(OldLink::class)->whereNotNull('store_id')->whereNot('store_id', $this->user()->store->id ?? 0),
+            ],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }

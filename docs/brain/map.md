@@ -1,0 +1,47 @@
+# Map
+
+## Words
+
+| Word | Meaning |
+|---|---|
+| Batch | One PO: products, an opening and closing time, a down-payment rule, and its own link |
+| DP | Down payment. Paid when ordering; the rest is asked for when the goods are ready |
+| Quota | How many of a product can be sold. Empty means no limit |
+| Fulfilment | Pending → Processing → Ready → Shipped → Completed, one step at a time |
+
+## Where things are
+
+| Looking for | Place |
+|---|---|
+| Placing an order, stock check | `app/Actions/PlaceOrder.php` |
+| Payment and order rules | `app/Models/Order.php`, `app/Models/Payment.php` |
+| Batch rules | `app/Models/Batch.php` |
+| Allowed statuses and their labels | `app/Enums/` |
+| Midtrans | `app/Http/Controllers/Midtrans*`, `config/services.php` |
+| Emails to buyers, alerts to sellers | `app/Notifications/` (`BuyerNotification`, `SellerAlert`) |
+| Timed jobs: close batches, reminders, Midtrans check | `app/Console/Commands/`, `routes/console.php` |
+| Rupiah, WIB time, WhatsApp number format | `app/helpers.php` |
+| Buyer pages | `resources/views/public`, `checkout`, `orders/track.blade.php`, layout `layouts/public` |
+| Live cart | `resources/views/components/⚡batch-cart.blade.php` |
+| Seller and admin pages | `resources/views/batches`, `orders`, `payments`, `admin`, layout `layouts/app/sidebar` |
+| Demo data | `database/seeders/DatabaseSeeder.php` |
+
+## Rules that must not break
+
+1. **Stock:** quota is checked with the product rows locked. Never check quota outside `PlaceOrder`.
+2. **Money:** `amount_paid` changes only in `Order::recordPayment()`, with the order row locked, and only for a pending payment. A repeated webhook or a second approval then counts once.
+3. **Prices** are copied to the order when it is placed. Editing a product never changes an existing order.
+4. **Midtrans:** the webhook is trusted only after its signature is checked.
+5. **Buyer links** are signed. The signature is checked before the order is looked up, so nobody can guess order codes.
+6. **Authorization** is on the route (`can:update,batch`), not in the view.
+7. **Emails and alerts** are sent after the transaction commits.
+8. Money is a whole number of rupiah. Times are stored and shown in WIB.
+
+## Traps
+
+- Emails and seller alerts wait for the queue worker. `composer run dev` starts it; `php artisan serve` alone does not.
+- Loading a relation lazily throws an error outside production: add it to `with()` or `load()`.
+- After changing CSS or JS, run `npm run build`, or keep `npm run dev` running.
+- XAMPP brings MariaDB 10.4 and often an older PHP. PHP must be 8.4 or newer.
+- Everything a user reads goes through `__()` or `trans_choice()`.
+- Without Midtrans keys in `.env`, buyers only see bank transfer. That is intended.

@@ -17,8 +17,10 @@ return new class extends Migration
             $table->string('title');
             $table->string('slug')->unique();
             $table->string('status');
-            $table->timestamp('opens_at');
-            $table->timestamp('closes_at');
+            // DATETIME, not TIMESTAMP: MariaDB 10.4 (XAMPP) gives the first required TIMESTAMP column
+            // ON UPDATE CURRENT_TIMESTAMP and refuses to create the second one.
+            $table->dateTime('opens_at');
+            $table->dateTime('closes_at');
             $table->string('dp_type');
             $table->unsignedInteger('dp_value');
             $table->timestamps();

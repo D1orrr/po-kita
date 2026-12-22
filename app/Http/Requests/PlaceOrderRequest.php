@@ -66,8 +66,8 @@ class PlaceOrderRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'customer_whatsapp' => whatsapp_number((string) $this->input('customer_whatsapp')),
-            'customer_email' => $this->filled('customer_email') ? Str::lower((string) $this->input('customer_email')) : null,
+            'customer_whatsapp' => is_string($this->input('customer_whatsapp')) ? whatsapp_number($this->input('customer_whatsapp')) : null,
+            'customer_email' => is_string($this->input('customer_email')) ? Str::lower($this->input('customer_email')) : null,
         ]);
     }
 

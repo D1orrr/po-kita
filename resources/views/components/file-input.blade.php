@@ -1,5 +1,6 @@
 @props(['name', 'label', 'description', 'accept'])
 
+{{-- Every upload is limited to 2 MB. Checked here too, because the server answers a much larger file with a bare error page. --}}
 {{-- A native input: Flux's file input hides its label from screen readers and is 40px tall. --}}
 <div class="min-w-0 flex-1 space-y-2">
     <label for="{{ $name }}" class="block text-sm font-medium text-zinc-800 dark:text-white">{{ $label }}</label>
@@ -7,6 +8,8 @@
     <input
         id="{{ $name }}"
         type="file"
+        x-data
+        x-on:change="$el.setCustomValidity($el.files[0]?.size > 2 * 1024 * 1024 ? @js(__('The file is larger than 2 MB.')) : ''); $el.reportValidity()"
         name="{{ $name }}"
         accept="{{ $accept }}"
         aria-describedby="{{ $name }}-help"

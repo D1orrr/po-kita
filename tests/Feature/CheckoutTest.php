@@ -309,3 +309,19 @@ test('checkout checks the batch again inside its transaction', function () {
 
     expect(Order::count())->toBe(0);
 });
+
+test('a WhatsApp number is saved in one format however it is typed', function (string $typed) {
+    $this->post(route('checkout.store', $this->batch), checkoutData(
+        [['product_id' => $this->product->id, 'variant_id' => '', 'qty' => '1']],
+        ['customer_whatsapp' => $typed],
+    ))->assertSessionHasNoErrors();
+
+    expect(Order::sole()->customer_whatsapp)->toBe('6281234567890');
+})->with(['081234567890', '81234567890', '+62 812-3456-7890', '+62 0812 3456 7890', '6281234567890']);
+
+test('a contact field sent as a list is refused instead of crashing', function () {
+    $this->post(route('checkout.store', $this->batch), checkoutData(
+        [['product_id' => $this->product->id, 'variant_id' => '', 'qty' => '1']],
+        ['customer_whatsapp' => ['x']],
+    ))->assertSessionHasErrors('customer_whatsapp');
+});

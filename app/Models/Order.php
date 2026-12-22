@@ -159,7 +159,8 @@ class Order extends Model
                     ->orWhereLike('customer_name', "%{$search}%");
 
                 if (preg_match('/^\+?[0-9][0-9 -]*$/', $search)) {
-                    $query->orWhereLike('customer_whatsapp', '%'.whatsapp_number($search).'%');
+                    $query->orWhereLike('customer_whatsapp', '%'.whatsapp_number($search).'%')
+                        ->orWhereLike('customer_whatsapp', '%'.preg_replace('/\D/', '', $search).'%');
                 }
             }));
     }

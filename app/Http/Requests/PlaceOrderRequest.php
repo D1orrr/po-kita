@@ -59,7 +59,7 @@ class PlaceOrderRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'customer_whatsapp.regex' => __('Enter a WhatsApp number that starts with 08 or +62.'),
+            'customer_whatsapp.regex' => __('Enter a complete WhatsApp number, such as 081234567890.'),
         ];
     }
 

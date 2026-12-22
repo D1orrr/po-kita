@@ -156,7 +156,7 @@ test('the buyer details are validated', function () {
     ]))->assertSessionHasErrors([
         'items.0.qty',
         'customer_name' => 'The name field is required.',
-        'customer_whatsapp' => 'Enter a WhatsApp number that starts with 08 or +62.',
+        'customer_whatsapp' => 'Enter a complete WhatsApp number, such as 081234567890.',
         'customer_email',
         'shipping_address' => 'The shipping address field is required.',
     ]);
